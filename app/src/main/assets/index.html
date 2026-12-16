@@ -797,6 +797,52 @@ table.erp-table td.cell-date{direction:ltr;unicode-bidi:isolate;text-align:cente
 table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid #cbd5e1}.panel .tbl-wrap,.panel .erp-table-scroll{margin-top:10px}
 @media(max-width:760px){.page-wrap{padding:12px 9px 28px}.panel{padding:12px;margin-bottom:12px}.panel-head{align-items:flex-start;gap:9px}.panel-title{font-size:14px;line-height:1.5}.filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:9px;padding:10px}.filter-row .field{min-width:0;width:100%}.filter-row .btn{width:100%;min-width:0}.field{min-width:0;width:100%}table.erp-table{font-size:12px}table.erp-table thead th{padding:10px 8px;font-size:11px}table.erp-table tbody td,table.erp-table tfoot td{padding:9px 8px;font-size:11px}table.erp-table td.num{min-width:95px}.invoice-line{min-width:0}.tbl-wrap,.erp-table-scroll{border-radius:10px}}
 @media(max-width:360px){.filter-row{grid-template-columns:minmax(0,1fr)}.panel{padding:10px}}
+
+/* v1.0 layout and table refinement */
+.version-tag{display:inline-flex;align-items:center;margin-right:7px;padding:3px 9px;border:1px solid #75ded2;border-radius:999px;background:#0b728044;color:#e6fffb;font-size:11px;font-weight:900;letter-spacing:.35px;vertical-align:middle}
+.workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 16px;padding:15px 17px;border:1px solid #dfe9ef;border-right:5px solid #159b9a;border-radius:15px;background:linear-gradient(110deg,#fff,#f5fafb);box-shadow:0 4px 14px rgba(20,40,65,.045)}
+.workspace-heading-main{min-width:0}
+.workspace-heading h1{font-size:19px;line-height:1.45;font-weight:900;color:#142b40;margin:0}
+.workspace-heading p{font-size:12px;line-height:1.6;color:#718397;margin:4px 0 0}
+.workspace-heading .heading-version{flex:0 0 auto;padding:6px 10px;border-radius:10px;background:#e8f7f5;color:#087f8c;font-size:11px;font-weight:900;direction:ltr}
+#workspace{min-width:0;width:100%}
+#workspace>.panel,#workspace>.grid-2,#workspace>.dashboard-layout{min-width:0;max-width:100%}
+#workspace .panel,#workspace .grid-2>*,#workspace .chart-card{min-width:0}
+#workspace .panel-head{min-width:0}
+#workspace .panel-title{min-width:0;overflow-wrap:anywhere}
+#workspace .tbl-wrap,#workspace .erp-table-scroll{width:100%;max-width:100%;margin:12px 0 0;border:1px solid #d8e3ea;border-radius:12px;overflow-x:auto;overflow-y:hidden;direction:rtl;background:#fff;isolation:isolate}
+#workspace table.erp-table{width:max-content;min-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;direction:rtl}
+#workspace table.erp-table th,#workspace table.erp-table td{box-sizing:border-box;min-width:105px;max-width:230px;padding:11px 10px;border-left:1px solid #e8eef2;text-align:right;vertical-align:middle;line-height:1.55;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+#workspace table.erp-table th{font-size:12px;font-weight:900;text-align:center;background:#17384d;color:#fff;border-bottom:2px solid #20a99f}
+#workspace table.erp-table td{font-size:12px;color:#26384a}
+#workspace table.erp-table th:first-child,#workspace table.erp-table td:first-child{min-width:72px;max-width:115px}
+#workspace table.erp-table td.num,#workspace table.erp-table td .num{direction:ltr;unicode-bidi:isolate;text-align:left;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;font-variant-numeric:tabular-nums}
+#workspace table.erp-table td.cell-date{direction:ltr;unicode-bidi:isolate;text-align:center;white-space:nowrap;min-width:112px}
+#workspace table.erp-table td.cell-description{min-width:180px;max-width:260px}
+#workspace table.erp-table td button{display:inline-flex;align-items:center;justify-content:center;max-width:100%;margin:3px 2px;white-space:normal;line-height:1.35}
+#workspace table.erp-table tr>*:last-child{border-left:0}
+#workspace .panel>.tbl-wrap:first-child,#workspace .panel>.erp-table-scroll:first-child{margin-top:0}
+#workspace .panel-head+.tbl-wrap,#workspace .panel-head+.erp-table-scroll{margin-top:8px}
+#workspace .filter-row{position:relative;z-index:1}
+@media(max-width:760px){
+ .workspace-heading{margin:0 0 12px;padding:12px 13px;border-radius:13px}
+ .workspace-heading h1{font-size:16px}
+ .workspace-heading p{font-size:11px}
+ #workspace .panel{padding:12px;margin-bottom:12px}
+ #workspace .panel-head{display:flex;flex-direction:column;align-items:stretch;gap:9px}
+ #workspace .panel-head>.btn,#workspace .panel-head>div>.btn{width:100%;max-width:100%}
+ #workspace table.erp-table{font-size:11px}
+ #workspace table.erp-table th,#workspace table.erp-table td{min-width:100px;padding:9px 8px;font-size:11px}
+ #workspace table.erp-table th:first-child,#workspace table.erp-table td:first-child{min-width:65px}
+ #workspace table.erp-table td.cell-description{min-width:160px}
+ #workspace .grid-2{grid-template-columns:minmax(0,1fr);gap:10px}
+ #workspace .filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:380px){
+ .workspace-heading h1{font-size:15px}
+ #workspace .filter-row{grid-template-columns:minmax(0,1fr)}
+}
+
 </style>
 </head>
 <body>
@@ -831,7 +877,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         </div>
         <div>
           <div class="brand-title">نظام محاسبة مدبح فروج وتقطيع شامل</div>
-          <div class="brand-sub">إدارة الذبح والتقطيع • المستودعات • الفواتير • السندات • القوائم الختامية (يعمل مع وبدون نت)</div>
+          <div class="brand-sub">إدارة الذبح والتقطيع • المستودعات • الفواتير • السندات • القوائم الختامية <span class="version-tag">v1.0</span></div>
         </div>
       </div>
       <div style="font-size:12px;line-height:1.7;color:#dbeafe;margin-top:5px">إعداد وإشراف: الأستاذ مجد السعيد · 0952442472</div>
@@ -3578,6 +3624,22 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           case 'guide': ws.innerHTML = viewGuide(); break;
           default: ws.innerHTML = viewDashboard(rep);
         }
+        const pageTitles = {
+          dashboard: ['لوحة التحكم الرئيسية','ملخص العمل والحسابات والمخزون والتنبيهات'],
+          accounts: ['شجرة الحسابات','إدارة الحسابات والأصول والسلف والمصاريف والإيرادات'],
+          items: ['دليل الأصناف والمواد','تعريف الأصناف والوحدات والأسعار وحدود التنبيه'],
+          parties: ['إدارة الزبائن والموردين','بيانات الأطراف والأرصدة والذمم'],
+          cutting: ['الذبح والتقطيع','تحويل المواد الخام إلى أصناف ناتجة ومتابعة الكلفة والهدر'],
+          sales: ['فواتير المبيع','تسجيل المبيعات النقدية والآجلة ومتابعة المقبوضات'],
+          purchases: ['فواتير الشراء','تسجيل المشتريات والموردين والدفعات'],
+          vouchers: ['السندات المالية','سندات القبض والدفع والمصاريف والسلف'],
+          warehouse: ['إدارة المستودعات','الأرصدة والمناقلات والتبريد وتسويات الجرد'],
+          statements: ['الكشوفات والقيود اليومية','كشف حساب الأطراف ومراجعة الحركة المحاسبية'],
+          finals: ['التقارير والقوائم الختامية','حساب المتاجرة والأرباح والخسائر والميزانية'],
+          guide: ['دليل استخدام البرنامج','شرح مختصر للعمليات الأساسية']
+        };
+        const heading = pageTitles[activeTab] || pageTitles.dashboard;
+        ws.insertAdjacentHTML('afterbegin', '<div class="workspace-heading"><div class="workspace-heading-main"><h1>'+heading[0]+'</h1><p>'+heading[1]+'</p></div><span class="heading-version">v1.0</span></div>');
         normalizeRenderedTables(ws);
       } catch (e) {
         const banner = document.getElementById('runtime-error-banner');
