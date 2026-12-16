@@ -139,26 +139,41 @@ public class MainActivity extends Activity {
                 result.put("licensed", false);
                 return result;
             }
-            // Online revocation is checked at startup; if offline, the signed local ticket remains usable.
-            try {
-                JSONObject request = new JSONObject();
-                request.put("licenseId", id);
-                request.put("deviceId", device);
-                JSONObject status = postJson("/api/status", request);
-                if (!status.optBoolean("ok") || !status.optBoolean("active")) {
-                    licensePrefs().edit().clear().apply();
-                    result.put("licensed", false);
-                    result.put("error", status.optString("error", "الترخيص موقوف."));
-                    return result;
-                }
-            } catch (Exception offline) {
-                // A valid signed ticket allows offline use after first activation.
-            }
+            // Open immediately from the locally verified signed ticket.
+            // Check remote revocation in the background so slow/offline networks never block startup.
+            checkRemoteStatusAsync(id, device);
             result.put("licensed", true);
         } catch (Exception e) {
             try { result.put("licensed", false); result.put("error", "تعذر التحقق من الترخيص."); } catch (Exception ignored) {}
         }
         return result;
+    }
+
+    private void checkRemoteStatusAsync(String licenseId, String device) {
+        Thread checker = new Thread(() -> {
+            try {
+                JSONObject request = new JSONObject();
+                request.put("licenseId", licenseId);
+                request.put("deviceId", device);
+                JSONObject status = postJson("/api/status", request);
+                if (!status.optBoolean("ok") || !status.optBoolean("active")) {
+                    SharedPreferences prefs = licensePrefs();
+                    if (licenseId.equals(prefs.getString(LICENSE_ID, ""))) {
+                        prefs.edit().clear().apply();
+                        runOnUiThread(() -> {
+                            if (webView != null) {
+                                webView.evaluateJavascript(
+                                    "showLicenseGate('تم إيقاف ترخيص هذا الجهاز. راجع مدير البرنامج.')", null);
+                            }
+                        });
+                    }
+                }
+            } catch (Exception ignored) {
+                // No internet or server timeout: keep the valid signed local ticket.
+            }
+        }, "license-status-check");
+        checker.setDaemon(true);
+        checker.start();
     }
 
     private JSONObject activate(String code) {
