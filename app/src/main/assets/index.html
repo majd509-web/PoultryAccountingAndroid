@@ -926,7 +926,7 @@
           salesInvoices: Array.isArray(parsed.salesInvoices) ? parsed.salesInvoices : [],
           purchaseInvoices: Array.isArray(parsed.purchaseInvoices) ? parsed.purchaseInvoices : [],
           vouchers: Array.isArray(parsed.vouchers) ? parsed.vouchers : [],
-          warehouses: Array.isArray(parsed.warehouses) && parsed.warehouses.length ? parsed.warehouses : [{ id: 'wh_main', name: 'المستودع الرئيسي' }],
+          warehouses: Array.isArray(parsed.warehouses) && parsed.warehouses.length ? parsed.warehouses.map(w=>({...w,type:w.type||'normal'})) : [{ id: 'wh_main', name: 'المستودع الرئيسي', type:'normal' }],
           transfers: Array.isArray(parsed.transfers) ? parsed.transfers : [],
           adjustments: Array.isArray(parsed.adjustments) ? parsed.adjustments : []
         };
@@ -1009,33 +1009,84 @@
 
     function warehouseList() {
       if (!Array.isArray(state.warehouses) || !state.warehouses.length) state.warehouses = [{ id: 'wh_main', name: 'المستودع الرئيسي' }];
-      if (!state.warehouses.some(w => w.id === 'wh_main')) state.warehouses.unshift({ id: 'wh_main', name: 'المستودع الرئيسي' });
+      if (!state.warehouses.some(w => w.id === 'wh_main')) state.warehouses.unshift({ id: 'wh_main', name: 'المستودع الرئيسي', type:'normal' });
       return state.warehouses;
     }
     function warehouseName(id) { return warehouseList().find(w => w.id === id)?.name || 'المستودع الرئيسي'; }
+    function isColdWarehouse(id) { return warehouseList().find(w=>w.id===id)?.type==='cold'; }
 
     function calcWarehouse(fromD='',toD='',warehouseId='') {
       warehouseList();
-      const latestUnitCost={};
-      state.batches.forEach(b=>analyzeBatch(b).cutRows.forEach(r=>{if(r.unitCost>0)latestUnitCost[r.itemId]=r.unitCost;}));
-      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId==='itm_live'&&Number(l.price||0)>0)latestUnitCost.itm_live=Number(l.price);}));
-      return state.items.map(item=>{
-        let beforeIn=0,beforeOut=0,inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
-        const openingQty = (!warehouseId || warehouseId === 'wh_main') ? Number(item.openingQty||0) : 0;
+      const result=[];
+      state.items.forEach(item=>{
+        const events=[];
+        let seq=0;
+        const push=(date,kind,data={})=>events.push({date:date||'0000-00-00',seq:seq++,kind,...data});
         state.batches.forEach(b=>{
-          if (warehouseId && (b.warehouseId || 'wh_main') !== warehouseId) return;
-          const bef=fromD&&b.date<fromD,inside=inPeriod(b.date,fromD,toD);
-          if(b.sourceType==='raw_stock'&&item.id==='itm_live'){if(bef)beforeOut+=Number(b.liveWeight||0);else if(inside)outCutting+=Number(b.liveWeight||0);}
-          (b.cuts||[]).forEach(c=>{if(c.itemId===item.id){if(bef)beforeIn+=Number(c.weight||0);else if(inside)inCutting+=Number(c.weight||0);}});
-          if(item.id==='itm_whole'&&Number(b.wholeWeight||0)>0){if(bef)beforeIn+=Number(b.wholeWeight||0);else if(inside)inCutting+=Number(b.wholeWeight||0);}
+          const wh=b.warehouseId||'wh_main', an=analyzeBatch(b);
+          if(b.sourceType==='raw_stock'&&item.id==='itm_live')push(b.date,'out',{wh,qty:Number(b.liveWeight||0)});
+          an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)});});
         });
-        state.purchaseInvoices.forEach(p=>{if(warehouseId && (p.warehouseId||'wh_main')!==warehouseId)return;const bef=fromD&&p.date<fromD,inside=inPeriod(p.date,fromD,toD);(p.lines||[]).forEach(l=>{if(l.itemId===item.id){if(bef)beforeIn+=Number(l.qty||0);else if(inside)inPurchase+=Number(l.qty||0);}});});
-        state.salesInvoices.forEach(v=>{if(warehouseId && (v.warehouseId||'wh_main')!==warehouseId)return;const bef=fromD&&v.date<fromD,inside=inPeriod(v.date,fromD,toD);(v.lines||[]).forEach(l=>{if(l.itemId===item.id){if(bef)beforeOut+=Number(l.qty||0);else if(inside)outSales+=Number(l.qty||0);}});});
-        (state.adjustments||[]).forEach(a=>{if(warehouseId && (a.warehouseId||'wh_main')!==warehouseId)return;const bef=fromD&&a.date<fromD,inside=inPeriod(a.date,fromD,toD);if(a.itemId!==item.id)return;const q=Number(a.qty||0);if(bef){if(q>=0)beforeIn+=q;else beforeOut+=Math.abs(q);}else if(inside){if(q>=0)inAdjust+=q;else outAdjust+=Math.abs(q);}});
-        (state.transfers||[]).forEach(t=>{const bef=fromD&&t.date<fromD,inside=inPeriod(t.date,fromD,toD);(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;const q=Number(l.qty||0);if(warehouseId){if(t.fromWarehouseId===warehouseId){if(bef)beforeOut+=q;else if(inside)outTransfers+=q;}if(t.toWarehouseId===warehouseId){if(bef)beforeIn+=q;else if(inside)inTransfers+=q;}}});});
-        const openQty=openingQty+beforeIn-beforeOut,closeQty=openQty+inCutting+inPurchase+inTransfers+inAdjust-outSales-outCutting-outTransfers-outAdjust,unitCost=latestUnitCost[item.id]||Number(item.openingCost||item.wholesale||0),stockValue=closeQty*unitCost,lowStock=closeQty<=Number(item.minStock||0);
-        return {...item,openQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,closeQty,unitCost,stockValue,lowStock};
+        state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(p.date,'in',{wh:p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)});}));
+        state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(v.date,'out',{wh:v.warehouseId||'wh_main',qty:Number(l.qty)});}));
+        (state.adjustments||[]).forEach(a=>{if(a.itemId===item.id&&Number(a.qty||0)!==0)push(a.date,'adjust',{wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
+        (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
+          if(l.itemId!==item.id||Number(l.qty||0)<=0)return;
+          const totalQty=(t.lines||[]).reduce((n,x)=>n+Number(x.qty||0),0);
+          const coldCost=Number(t.coldStorageCost||0)*(totalQty>0?Number(l.qty||0)/totalQty:0);
+          push(t.date,'transfer',{from:t.fromWarehouseId||'wh_main',to:t.toWarehouseId||'wh_main',qty:Number(l.qty),coldCost});
+        }));
+        events.sort((a,b)=>a.date.localeCompare(b.date)||a.seq-b.seq);
+        const balances={};
+        const ensure=wh=>balances[wh]||(balances[wh]={qty:0,value:0});
+        const main=ensure('wh_main');
+        main.qty=Number(item.openingQty||0);
+        main.value=main.qty*Number(item.openingCost||item.wholesale||0);
+        let openQty=0,openValue=0,openCaptured=!fromD;
+        const apply=e=>{
+          if(e.kind==='in'){
+            const x=ensure(e.wh),q=e.qty,c=Math.max(0,e.unitCost);
+            x.qty+=q;x.value+=q*c;
+          }else if(e.kind==='out'){
+            const x=ensure(e.wh),q=Math.min(e.qty,Math.max(0,x.qty)),avg=x.qty>0?x.value/x.qty:0;
+            x.qty-=q;x.value=Math.max(0,x.value-q*avg);
+          }else if(e.kind==='adjust'){
+            const x=ensure(e.wh),q=e.qty;
+            if(q>0){const avg=x.qty>0?x.value/x.qty:Number(item.openingCost||item.wholesale||0);x.qty+=q;x.value+=q*avg;}
+            else {const take=Math.min(-q,Math.max(0,x.qty)),avg=x.qty>0?x.value/x.qty:0;x.qty-=take;x.value=Math.max(0,x.value-take*avg);}
+          }else if(e.kind==='transfer'){
+            const src=ensure(e.from),dst=ensure(e.to),q=Math.min(e.qty,Math.max(0,src.qty)),avg=src.qty>0?src.value/src.qty:0,moved=q*avg;
+            src.qty-=q;src.value=Math.max(0,src.value-moved);dst.qty+=q;dst.value+=moved+e.coldCost;
+          }
+        };
+        events.forEach(e=>{
+          if(fromD&&!openCaptured&&e.date>=fromD){
+            const x=warehouseId?ensure(warehouseId):null;
+            openQty=x?x.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
+            openValue=x?x.value:Object.values(balances).reduce((n,v)=>n+v.value,0);
+            openCaptured=true;
+          }
+          if(toD&&e.date>toD)return;
+          apply(e);
+        });
+        if(!openCaptured){
+          const x=warehouseId?ensure(warehouseId):null;
+          openQty=x?x.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
+          openValue=x?x.value:Object.values(balances).reduce((n,v)=>n+v.value,0);
+        }
+        const chosen=warehouseId?ensure(warehouseId):null;
+        const closeQty=chosen?chosen.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
+        const stockValue=chosen?chosen.value:Object.values(balances).reduce((n,v)=>n+v.value,0);
+        const unitCost=closeQty>0?stockValue/closeQty:Number(item.openingCost||item.wholesale||0);
+        let inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
+        state.batches.forEach(b=>{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});});
+        state.purchaseInvoices.forEach(p=>{if(warehouseId&&(p.warehouseId||'wh_main')!==warehouseId)return;if(inPeriod(p.date,fromD,toD))(p.lines||[]).forEach(l=>{if(l.itemId===item.id)inPurchase+=Number(l.qty||0);});});
+        state.salesInvoices.forEach(v=>{if(warehouseId&&(v.warehouseId||'wh_main')!==warehouseId)return;if(inPeriod(v.date,fromD,toD))(v.lines||[]).forEach(l=>{if(l.itemId===item.id)outSales+=Number(l.qty||0);});});
+        (state.transfers||[]).forEach(t=>{if(!inPeriod(t.date,fromD,toD))return;(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;if(!warehouseId||t.toWarehouseId===warehouseId)inTransfers+=Number(l.qty||0);if(!warehouseId||t.fromWarehouseId===warehouseId)outTransfers+=Number(l.qty||0);});});
+        (state.adjustments||[]).forEach(a=>{if((!warehouseId||(a.warehouseId||'wh_main')===warehouseId)&&a.itemId===item.id&&inPeriod(a.date,fromD,toD)){if(Number(a.qty)>=0)inAdjust+=Number(a.qty);else outAdjust+=Math.abs(Number(a.qty));}});
+        result.push({...item,openQty,openValue,unitCost,stockValue,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
       });
+      return result;
     }
 
     function calcLedgerAndReports(fromD = '', toD = '') {
@@ -1165,7 +1216,7 @@
       const totalPayables = Object.values(supMap).reduce((s, x) => s + x.closeBal, 0);
 
       const wh = calcWarehouse(fromD, toD);
-      const openInvVal = wh.reduce((s, i) => s + i.openQty * i.unitCost, 0);
+      const openInvVal = wh.reduce((s, i) => s + Number(i.openValue || 0), 0);
       const closeInvVal = wh.reduce((s, i) => s + i.stockValue, 0);
 
       const cogs = openInvVal + periodPurchases + periodBatchRaw - closeInvVal;
@@ -1914,7 +1965,7 @@
           </tbody></table></div>
           <div class="panel-head" style="margin-top:16px"><div class="panel-title">آخر تسويات الجرد والتالف</div></div>
           <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>المستودع</th><th>الصنف</th><th>الزيادة/النقص</th><th>السبب</th></tr></thead><tbody>${(state.adjustments||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,30).map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(warehouseName(a.warehouseId))}</td><td>${esc(findItem(a.itemId)?.name||a.itemId)}</td><td class="num">${Number(a.qty)>=0?'+':''}${fmtDec(a.qty,1)} كغ</td><td>${esc(a.reason||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد تسويات جرد.</td></tr>'}</tbody></table></div>
-          <div class="callout" style="margin-top:10px">المناقلة لا تنشئ شراءً جديداً ولا تغيّر ذمة المورد. تكلفة النقل تحفظ في سجل المناقلة كبند مستقل، ولا تغيّر سعر شراء الصنف تلقائياً.</div>
+          <div class="callout" style="margin-top:10px">كلفة التبريد المدخلة عند المناقلة إلى البراد تضاف إلى قيمة المخزون وتدخل في تكلفة البضاعة عند بيعها. تكلفة النقل تبقى مصروفاً مستقلاً.</div>
         </div>`;
     }
 
@@ -1943,14 +1994,14 @@
     }
 
     function openWarehouseModal(){
-      openModal('إضافة مستودع جديد',`<div class="field"><label>اسم المستودع</label><input id="f-wh-name" placeholder="مثلاً: مستودع البراد الثاني"/></div>`,
+      openModal('إضافة مستودع جديد',`<div class="form-2col"><div class="field"><label>اسم المستودع</label><input id="f-wh-name" placeholder="اسم المستودع"/></div><div class="field"><label>نوع المستودع</label><select id="f-wh-type"><option value="normal">مستودع عادي</option><option value="cold">مستودع براد</option></select></div></div>`,
         `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-emerald" onclick="saveWarehouse()">حفظ المستودع</button>`);
     }
     function saveWarehouse(){
-      const name=document.getElementById('f-wh-name').value.trim();
+      const name=document.getElementById('f-wh-name').value.trim(),type=document.getElementById('f-wh-type').value;
       if(!name)return showToast('أدخل اسم المستودع',true);
       if(warehouseList().some(w=>w.name.trim().toLowerCase()===name.toLowerCase()))return showToast('اسم المستودع موجود مسبقاً',true);
-      const id='wh_'+Date.now();state.warehouses.push({id,name});activeWarehouseId=id;persistState();closeModal();renderApp();showToast('تم إنشاء المستودع');
+      const id='wh_'+Date.now();state.warehouses.push({id,name,type});activeWarehouseId=id;persistState();closeModal();renderApp();showToast('تم إنشاء المستودع');
     }
     function openTransferModal(){
       const whs=warehouseList(),items=state.items;
@@ -1962,7 +2013,7 @@
           <div class="field"><label>من المستودع</label><select id="f-tr-from">${whs.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
           <div class="field"><label>إلى المستودع</label><select id="f-tr-to">${whs.map((w,i)=>`<option value="${esc(w.id)}" ${i===1?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
           
-          <div class="field"><label>تكلفة النقل المدفوعة (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div>
+          <div class="field"><label>تكلفة النقل (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div><div class="field"><label>كلفة التبريد الإجمالية (إذا كان المستودع براد)</label><input id="f-tr-cold-cost" type="number" min="0" value="0"/></div>
           <div class="field"><label>الدفع من</label><select id="f-tr-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-tr-notes"/></div>
         </div>`,
@@ -1979,9 +2030,9 @@
       host.insertAdjacentHTML('beforeend',transferRowHtml(state.items[0]?.id||'',1));
     }
     function saveTransfer(){
-      const from=document.getElementById('f-tr-from').value,to=document.getElementById('f-tr-to').value,cost=Number(document.getElementById('f-tr-cost').value||0),date=document.getElementById('f-tr-date').value||isoDate(0);
+      const from=document.getElementById('f-tr-from').value,to=document.getElementById('f-tr-to').value,cost=Number(document.getElementById('f-tr-cost').value||0),coldCost=Number(document.getElementById('f-tr-cold-cost').value||0),date=document.getElementById('f-tr-date').value||isoDate(0);
       if(from===to)return showToast('اختر مستودعين مختلفين',true);
-      if(cost<0)return showToast('تحقق من تكلفة النقل',true);
+      if(cost<0||coldCost<0)return showToast('تحقق من التكاليف المدخلة',true);if(coldCost>0&&!isColdWarehouse(to))return showToast('كلفة التبريد لا تسجل إلا عند المناقلة إلى مستودع براد',true);
       const lines=[],required={};
       document.querySelectorAll('.f-tr-row').forEach(row=>{const itemId=row.querySelector('.tr-item').value,qty=Number(row.querySelector('.tr-qty').value||0);if(qty>0){lines.push({itemId,qty});required[itemId]=(required[itemId]||0)+qty;}});
       if(!lines.length)return showToast('أدخل صنفاً وكمية صحيحة',true);
@@ -1989,13 +2040,13 @@
       for(const [itemId,qty] of Object.entries(required)){const row=stock.find(x=>x.id===itemId);if(!row||qty>row.closeQty+0.0001)return showToast('الكمية تتجاوز الرصيد المتاح للصنف: '+(findItem(itemId)?.name||''),true);}
       const transferId='tr_'+Date.now();
       state.transfers=state.transfers||[];
-      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,notes:document.getElementById('f-tr-notes').value.trim()});
+      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,coldStorageCost:isColdWarehouse(to)?coldCost:0,notes:document.getElementById('f-tr-notes').value.trim()});
       if(cost>0){
         if(!state.accounts.some(a=>a.id==='acc_exp_trans'))state.accounts.push({id:'acc_exp_trans',code:'621',name:'نقل وتوزيع الطلبات',category:'المصاريف العمومية',costCenter:'المبيعات والتوزيع',nature:'مدين',opening:0});
         const itemNames=lines.map(l=>findItem(l.itemId)?.name||l.itemId).join('، ');
         state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:document.getElementById('f-tr-pay').value,amount:cost,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+itemNames});
       }
-      persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث رصيدي المستودعين');
+      persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث كلفة المخزون');
     }
 
     function goStatement(kind, id) {
