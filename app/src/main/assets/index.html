@@ -2741,13 +2741,14 @@
 
     // --- الذبح والتقطيع (إضافة / تعديل / حذف) ---
     function openBatchModal(editId=null) {
-      const b=editId?state.batches.find(x=>x.id===editId):null,cutItems=state.items.filter(i=>!['itm_live','itm_whole'].includes(i.id)),rawItem=state.items.find(i=>i.id==='itm_live'),rawWh=calcWarehouse().find(i=>i.id==='itm_live'),rawAvailable=Number(rawWh?.closeQty||0);
+      const b=editId?state.batches.find(x=>x.id===editId):null,cutItems=state.items.filter(i=>!['itm_live','itm_whole'].includes(i.id)),rawItem=state.items.find(i=>i.id==='itm_live'),batchWh=b?.warehouseId||'wh_main',rawWh=calcWarehouse('','',batchWh).find(i=>i.id==='itm_live'),rawAvailable=Number(rawWh?.closeQty||0);
       const rawAverageCost=(()=>{let q=Number(rawItem?.openingQty||0),v=q*Number(rawItem?.openingCost||0);state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId==='itm_live'){q+=Number(l.qty||0);v+=Number(l.qty||0)*Number(l.price||0);}}));return q>0?v/q:Number(rawItem?.openingCost||0);})();
       openModal(b?'تعديل وجبة ذبح وتقطيع':'تسجيل وجبة ذبح وتقطيع جديدة',`
         <div class="callout" style="margin-bottom:10px;">المخزون المتاح من الفروج الني: <strong>${fmtDec(rawAvailable,1)} كغ</strong><br>تكلفة الكيلو التقديرية: <strong>${fmtNum(rawAverageCost)}</strong><br>التفكيك يخصم الخام من المخزون ولا ينشئ فاتورة مورد.</div>
         <div class="form-2col" style="margin-bottom:12px;">
           <div class="field"><label>رقم الوجبة</label><input id="f-bat-no" value="${esc(b?b.batchNo:'B-'+(101+state.batches.length))}"/></div>
           <div class="field"><label>التاريخ</label><input id="f-bat-date" type="date" value="${esc(b?b.date:isoDate(0))}"/></div>
+          <div class="field"><label>مستودع الخام والناتج</label><select id="f-bat-wh">${warehouseList().map(w=>`<option value="${esc(w.id)}" ${w.id===batchWh?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
           <div class="field"><label>كمية الفروج الني المستهلكة (كغ)</label><input id="f-bat-live" type="number" step="0.1" max="${rawAvailable}" value="${b?Number(b.liveWeight||0):0}"/></div>
           <div class="field"><label>تكلفة الكيلو من المخزون</label><input id="f-bat-price" type="number" value="${b?Number(b.buyPricePerKg||0):Math.round(rawAverageCost)}" readonly/></div>
           <div class="field"><label>الوزن بعد الذبح والتنظيف (كغ)</label><input id="f-bat-clean" type="number" step="0.1" value="${b?Number(b.slaughteredWeight||0):0}"/></div>
@@ -2764,7 +2765,7 @@
     }
 
     function saveBatch(editId) {
-      const liveWeight=Number(document.getElementById('f-bat-live').value||0),old=editId?state.batches.find(x=>x.id===editId):null,rawWh=calcWarehouse().find(i=>i.id==='itm_live'),available=Number(rawWh?.closeQty||0),checkAvailable=available+(old?.sourceType==='raw_stock'?Number(old.liveWeight||0):0);
+      const liveWeight=Number(document.getElementById('f-bat-live').value||0),old=editId?state.batches.find(x=>x.id===editId):null,warehouseId=document.getElementById('f-bat-wh').value,rawWh=calcWarehouse('','',warehouseId).find(i=>i.id==='itm_live'),available=Number(rawWh?.closeQty||0),checkAvailable=available+((old?.sourceType==='raw_stock'&&(old.warehouseId||'wh_main')===warehouseId)?Number(old.liveWeight||0):0);
       if(liveWeight<=0)return showToast('أدخل كمية الفروج الني المستهلكة',true);
       if((!old||old.sourceType==='raw_stock')&&liveWeight>checkAvailable+0.0001)return showToast('الكمية أكبر من مخزون الفروج الني المتاح',true);
       const we=Array.from(document.querySelectorAll('.f-cut-w')),pe=Array.from(document.querySelectorAll('.f-cut-p')),cuts=[];
@@ -2773,7 +2774,7 @@
       if(!cuts.length&&wholeWeight<=0)return showToast('أدخل وزن الفروج الكامل المنظف أو صنفاً واحداً على الأقل',true);
       if(clean<=0||clean>liveWeight)return showToast('تحقق من الوزن بعد التنظيف',true);
       if(output>clean+0.0001)return showToast('مجموع أوزان الناتج أكبر من الوزن بعد التنظيف',true);
-      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'B-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),sourceType:old?(old.sourceType||'legacy'):'raw_stock',liveWeight,buyPricePerKg:Number(document.getElementById('f-bat-price').value||0),slaughteredWeight:clean,wholeWeight,wholeSellPrice:Number(document.getElementById('f-bat-whole-price').value||0),directExpenses:Number(document.getElementById('f-bat-exp').value||0),cuts};
+      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'B-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),sourceType:old?(old.sourceType||'legacy'):'raw_stock',warehouseId,liveWeight,buyPricePerKg:Number(document.getElementById('f-bat-price').value||0),slaughteredWeight:clean,wholeWeight,wholeSellPrice:Number(document.getElementById('f-bat-whole-price').value||0),directExpenses:Number(document.getElementById('f-bat-exp').value||0),cuts};
       if(editId){state.batches=state.batches.map(x=>x.id===editId?obj:x);showToast('تم تعديل الوجبة وتحديث المخزون');}else{state.batches.push(obj);showToast('تم التفكيك وخصم الخام وإضافة الناتج للمخزون');}
       persistState();closeModal();renderApp();
     }
@@ -2808,6 +2809,7 @@
               </select>
             </div>
             <div class="field"><label>حساب القبض</label><select id="f-sal-box">${boxOpts}</select></div>
+            <div class="field"><label>المستودع</label><select id="f-sal-wh">${warehouseList().map(w=>`<option value="${esc(w.id)}" ${(s?.warehouseId||'wh_main')===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
             <div class="field"><label>المدفوع الآن (للآجل)</label><input id="f-sal-paid" type="number" value="${s ? Number(s.paidAmount || 0) : 0}" /></div>
             <div class="field" style="grid-column:1/-1;"><label>ملاحظات الفاتورة</label><input id="f-sal-notes" value="${esc(s ? s.notes : '')}" /></div>
           </div>
@@ -2864,8 +2866,12 @@
       const paymentType = document.getElementById('f-sal-type').value;
       const paidAmount = paymentType === 'نقدي' ? total : Number(document.getElementById('f-sal-paid').value || 0);
 
+      const warehouseId=document.getElementById('f-sal-wh').value;
+      const availableMap=calcWarehouse('','',warehouseId);
+      for(const line of lines){const row=availableMap.find(x=>x.id===line.itemId);const oldQty=editId?Number((state.salesInvoices.find(x=>x.id===editId)?.warehouseId||'wh_main')===warehouseId?(state.salesInvoices.find(x=>x.id===editId)?.lines||[]).filter(z=>z.itemId===line.itemId).reduce((n,z)=>n+Number(z.qty||0),0):0):0;if(!row||line.qty>row.closeQty+oldQty+0.0001)return showToast('الكمية المباعة تتجاوز رصيد الصنف في المستودع المحدد: '+(findItem(line.itemId)?.name||''),true);}
       const obj = {
         id: editId || ('sal_' + Date.now()),
+        warehouseId,
         invNo: document.getElementById('f-sal-no').value.trim() || 'S-999',
         date: document.getElementById('f-sal-date').value || isoDate(0),
         customerId: document.getElementById('f-sal-cus').value,
@@ -2921,6 +2927,7 @@
               </select>
             </div>
             <div class="field"><label>حساب الدفع</label><select id="f-pur-box">${boxOpts}</select></div>
+            <div class="field"><label>المستودع المستلم</label><select id="f-pur-wh">${warehouseList().map(w=>`<option value="${esc(w.id)}" ${(p?.warehouseId||'wh_main')===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
             <div class="field"><label>المدفوع الآن (للآجل)</label><input id="f-pur-paid" type="number" value="${p ? Number(p.paidAmount || 0) : 0}" /></div>
             <div class="field"><label>ملاحظات</label><input id="f-pur-notes" value="${esc(p ? p.notes : '')}" /></div>
           </div>
@@ -2952,6 +2959,7 @@
 
       const obj = {
         id: editId || ('pur_' + Date.now()),
+        warehouseId: document.getElementById('f-pur-wh').value,
         invNo: document.getElementById('f-pur-no').value.trim() || 'P-999',
         date: document.getElementById('f-pur-date').value || isoDate(0),
         supplierId: document.getElementById('f-pur-sup').value,
@@ -3246,7 +3254,9 @@
             batches: Array.isArray(payload.batches) ? payload.batches : [],
             salesInvoices: Array.isArray(payload.salesInvoices) ? payload.salesInvoices : [],
             purchaseInvoices: Array.isArray(payload.purchaseInvoices) ? payload.purchaseInvoices : [],
-            vouchers: Array.isArray(payload.vouchers) ? payload.vouchers : []
+            vouchers: Array.isArray(payload.vouchers) ? payload.vouchers : [],
+            warehouses: Array.isArray(payload.warehouses) && payload.warehouses.length ? payload.warehouses : [{ id: 'wh_main', name: 'المستودع الرئيسي' }],
+            transfers: Array.isArray(payload.transfers) ? payload.transfers : []
           };
           persistState();
           closeModal();
