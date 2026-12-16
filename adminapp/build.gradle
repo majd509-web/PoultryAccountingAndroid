@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.example.poultrylicenseadmin'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.example.poultrylicenseadmin'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        stable {
+            storeFile file("$rootDir/../app/release.keystore")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias "poultryrelease"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.stable }
+    }
+}
