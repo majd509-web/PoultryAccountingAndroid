@@ -44,6 +44,19 @@ export default {
     const token=await sign({v:1,licenseId:item.id,deviceId,issuedAt:Date.now()},env);
     return json({ok:true,token});
    }
+   if(path==="/api/status" && req.method==="POST") {
+    const {licenseId,deviceId}=await req.json();
+    if(typeof licenseId!=="string"||typeof deviceId!=="string") return json({ok:false,error:"بيانات غير صالحة"},400);
+    const listed=await env.LICENSES.list({prefix:"code:",limit:1000});
+    for(const k of listed.keys){
+      const x=await env.LICENSES.get(k.name,"json");
+      if(x&&x.id===licenseId){
+        if(x.revoked||x.deviceId!==deviceId) return json({ok:false,active:false,error:"الترخيص موقوف أو غير مطابق"},403);
+        return json({ok:true,active:true});
+      }
+    }
+    return json({ok:false,active:false,error:"الترخيص غير موجود"},404);
+   }
    if(path.startsWith("/api/admin/")) {
     if(!authorized(req,env)) return json({ok:false,error:"غير مصرح"},401);
     if(path==="/api/admin/issue" && req.method==="POST") {
