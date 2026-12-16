@@ -1761,8 +1761,7 @@
                     <span style="color:#64748b; font-size:0.8rem;">• ${esc(b.notes || '')}</span>
                   </div>
                   <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                    <span class="pill pill-gray">حي: <span class="num">${fmtDec(b.liveWeight, 1)} كغ</span></span>
-                    <span class="pill pill-sky">منظف: <span class="num">${fmtDec(b.slaughteredWeight, 1)} كغ</span></span>
+                    ${b.inputMaterial ? '<span class="pill pill-gray">خام: '+esc(findItem(b.inputMaterial.itemId)?.name||"مادة خام")+' • '+fmtDec(b.inputMaterial.qty,1)+'</span>' : '<span class="pill pill-gray">حي: <span class="num">'+fmtDec(b.liveWeight,1)+' كغ</span></span><span class="pill pill-sky">منظف: <span class="num">'+fmtDec(b.slaughteredWeight,1)+' كغ</span></span>'}
                     <span class="pill pill-red">هدر كلي: <span class="num">${fmtDec(an.totalWasteKg, 1)} كغ</span></span>
                     <span class="pill pill-green">تصافي: <span class="num">${fmtDec(an.yieldPct, 1)}%</span></span>
                     <button type="button" class="btn btn-ghost btn-xs" onclick="openBatchModal('${b.id}')">تعديل</button>
