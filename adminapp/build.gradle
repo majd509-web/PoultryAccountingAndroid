@@ -14,7 +14,7 @@ android {
 
     signingConfigs {
         stable {
-            storeFile file("$rootDir/../app/release.keystore")
+            storeFile file("$rootDir/app/release.keystore")
             storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
             keyAlias "poultryrelease"
             keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
