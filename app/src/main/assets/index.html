@@ -634,6 +634,18 @@
   <!-- Error Guard Banner -->
   <div id="runtime-error-banner"></div>
 
+  <div id="license-gate" style="display:none;position:fixed;inset:0;z-index:9998;background:#eef2f6;align-items:center;justify-content:center;padding:22px;">
+    <div style="width:100%;max-width:420px;background:#fff;border:1px solid #cbd5e1;border-radius:16px;padding:24px;box-shadow:0 12px 35px #0f172a22;text-align:center;">
+      <div style="font-size:42px;margin-bottom:8px">🔐</div>
+      <h2 style="font-size:21px;margin-bottom:8px;color:#0f172a">تفعيل البرنامج</h2>
+      <p style="font-size:14px;color:#475569;margin-bottom:18px">أدخل كود التفعيل المخصص لهذا الجهاز. يلزم الإنترنت لإتمام التفعيل أول مرة.</p>
+      <input id="license-code" type="text" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="كود التفعيل - 12 خانة" style="width:100%;padding:13px;border:1px solid #94a3b8;border-radius:9px;font-size:19px;text-align:center;direction:ltr;letter-spacing:2px;margin-bottom:12px">
+      <button id="license-activate-btn" type="button" onclick="activateAppLicense()" style="width:100%;padding:13px;border:0;border-radius:9px;background:#059669;color:#fff;font-size:16px;font-weight:800">تفعيل الجهاز</button>
+      <p id="license-message" role="status" style="font-size:13px;color:#b91c1c;margin-top:13px;min-height:22px"></p>
+      <p style="font-size:11px;color:#64748b;margin-top:8px">إعداد وإشراف: الأستاذ مجد السعيد</p>
+    </div>
+  </div>
+
   <!-- Header -->
   <header class="topbar">
     <div class="topbar-inner">
@@ -3383,10 +3395,66 @@
       }
     }
 
+    function showLicenseGate(message) {
+      const gate = document.getElementById('license-gate');
+      if (gate) gate.style.display = 'flex';
+      const msg = document.getElementById('license-message');
+      if (msg && message) msg.textContent = message;
+    }
+
+    function activateAppLicense() {
+      const input = document.getElementById('license-code');
+      const btn = document.getElementById('license-activate-btn');
+      const msg = document.getElementById('license-message');
+      const code = input ? input.value.trim() : '';
+      if (!/^[0-9A-Za-z]{12}$/.test(code)) {
+        msg.textContent = 'الكود يجب أن يتكون من 12 رقماً أو حرفاً إنجليزياً.';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'جار التفعيل...';
+      msg.style.color = '#475569';
+      msg.textContent = 'يتم الاتصال بخادم التراخيص...';
+      try {
+        const result = JSON.parse(AndroidBridge.activateLicense(code));
+        if (result.ok) {
+          document.getElementById('license-gate').style.display = 'none';
+          msg.textContent = '';
+          renderApp();
+        } else {
+          msg.style.color = '#b91c1c';
+          msg.textContent = result.error || 'فشل التفعيل.';
+        }
+      } catch (e) {
+        msg.style.color = '#b91c1c';
+        msg.textContent = 'تعذر التفعيل: ' + (e.message || e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'تفعيل الجهاز';
+      }
+    }
+
+    function bootLicenseGate() {
+      try {
+        if (!window.AndroidBridge || !AndroidBridge.getLicenseState) {
+          showLicenseGate('تعذر التحقق من ترخيص الجهاز. افتح التطبيق الرسمي.');
+          return;
+        }
+        const state = JSON.parse(AndroidBridge.getLicenseState());
+        if (state.licensed) {
+          renderApp();
+        } else {
+          showLicenseGate(state.error || 'هذا الجهاز غير مفعل. أدخل كود التفعيل للمتابعة.');
+        }
+      } catch (e) {
+        showLicenseGate('تعذر قراءة حالة الترخيص: ' + (e.message || e));
+      }
+    }
+
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', renderApp);
+      document.addEventListener('DOMContentLoaded', bootLicenseGate);
     } else {
-      renderApp();
+      bootLicenseGate();
     }
   </script>
 </body>
