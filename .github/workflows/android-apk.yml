@@ -38,13 +38,23 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: gradle --no-daemon assembleDebug
-      - name: Verify APK signature
+      - name: Verify accounting APK signature
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-      - name: Upload APK
+      - name: Verify license admin APK signature
+        run: |
+          APK="adminapp/build/outputs/apk/debug/adminapp-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+      - name: Upload accounting APK
         uses: actions/upload-artifact@v4
         with:
           name: PoultryAccounting-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload license admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoultryLicenseAdmin-debug-apk
+          path: adminapp/build/outputs/apk/debug/adminapp-debug.apk
           if-no-files-found: error
