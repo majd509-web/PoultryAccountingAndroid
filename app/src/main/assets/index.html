@@ -711,6 +711,78 @@
     }
     @media(max-width:380px){.welcome-date{display:none}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-action{min-height:105px}}
 
+  
+    /* Global table readability, RTL/LTR isolation and consistent spacing */
+    html{scroll-behavior:smooth}
+    body{line-height:1.65}
+    .page-wrap{padding:20px 20px 40px;max-width:1600px}
+    .panel{padding:20px;margin-bottom:20px}
+    .panel-head{gap:14px;margin-bottom:18px}
+    .tbl-wrap{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;direction:rtl}
+    table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;table-layout:auto;font-size:13px;line-height:1.55}
+    thead th{position:sticky;top:0;z-index:2;padding:12px 11px;text-align:center;vertical-align:middle;white-space:nowrap;line-height:1.45}
+    tbody td,tfoot td{padding:11px 11px;vertical-align:middle;text-align:right;line-height:1.55;border-bottom:1px solid #e8edf2}
+    tbody tr:nth-child(even){background:#f8fafc}
+    tbody tr:hover{background:#edf7f8}
+    td .num,.num{direction:ltr;unicode-bidi:isolate;display:inline-block;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:left;letter-spacing:.1px}
+    td:has(.num){text-align:left}
+    td:first-child,th:first-child{white-space:nowrap}
+    td:last-child,th:last-child{padding-left:14px;padding-right:14px}
+    td button{margin:2px;white-space:nowrap}
+    .tbl-wrap td strong{overflow-wrap:anywhere}
+    .tbl-wrap td:nth-child(2){min-width:120px}
+    .tbl-wrap td:nth-child(3),.tbl-wrap td:nth-child(4),.tbl-wrap td:nth-child(5),
+    .tbl-wrap td:nth-child(6),.tbl-wrap td:nth-child(7),.tbl-wrap td:nth-child(8){min-width:82px}
+    .filter-row{gap:12px;padding:14px;margin-bottom:18px}
+    .field{gap:6px;min-width:145px}
+    .field label{line-height:1.5}
+    .topbar-inner{gap:12px}
+    .topbar-inner>div[style*="font-size:12px"]{display:block!important;color:#d9edf1!important;font-weight:700}
+    .menu-toggle{width:44px;height:44px;flex:0 0 44px;border:1px solid #ffffff44;border-radius:13px;background:#ffffff16;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer}
+    .menu-toggle span{display:block;width:21px;height:2px;border-radius:3px;background:#fff}
+    .nav-shell{position:fixed;z-index:210;top:0;right:0;bottom:0;left:auto;width:min(310px,86vw);height:100dvh;padding:18px 13px calc(18px + env(safe-area-inset-bottom));background:#fff;border:0;border-left:1px solid #e7edf2;box-shadow:-14px 0 40px #10233725;overflow-y:auto;transform:translateX(110%);visibility:hidden;transition:transform .24s ease,visibility .24s ease}
+    .nav-shell.open{transform:translateX(0);visibility:visible}
+    .nav-scroll{height:auto;min-height:100%;display:flex;flex-direction:column;align-items:stretch;gap:6px;overflow:visible;padding:0}
+    .sidebar-heading{display:flex!important}
+    .sidebar-group-label{display:block!important}
+    .sidebar-footer{display:flex!important}
+    .nav-btn{width:100%;min-width:0;max-width:none;min-height:48px;flex:0 0 auto;justify-content:flex-start;text-align:right;padding:10px 13px;font-size:13px;white-space:nowrap}
+    .nav-label{display:inline}
+    .nav-chevron{display:inline}
+    .nav-backdrop{display:block;position:fixed;inset:0;z-index:205;border:0;background:#0b1725a6;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease}
+    .nav-backdrop.open{opacity:1;visibility:visible}
+    .page-wrap{margin:0;padding:20px 16px 42px}
+    @media(max-width:760px){
+      .topbar{padding:10px 12px}
+      .topbar-inner{display:flex;flex-wrap:wrap;gap:9px}
+      .menu-toggle{order:0}
+      .brand-box{order:1;flex:1;min-width:0}
+      .topbar-inner>div[style*="font-size:12px"]{order:3;width:100%;margin:0!important;padding-right:52px;font-size:11px!important}
+      .topbar-actions{order:4;width:100%;gap:6px}
+      .nav-shell{top:0;bottom:0;right:0;left:auto;width:min(310px,86vw);height:100dvh;padding:16px 12px calc(16px + env(safe-area-inset-bottom))}
+      .sidebar-heading,.sidebar-group-label,.sidebar-footer{display:flex!important}
+      .sidebar-group-label{display:block!important}
+      .nav-scroll{height:auto;flex-direction:column;align-items:stretch;overflow:visible}
+      .nav-btn{width:100%;min-width:0;max-width:none;min-height:47px;justify-content:flex-start;text-align:right;font-size:13px;white-space:nowrap}
+      .nav-label{display:inline}
+      .nav-chevron{display:inline}
+      .page-wrap{padding:12px 10px 30px}
+      .panel{padding:13px;margin-bottom:13px}
+      .tbl-wrap{border-radius:11px}
+      table{min-width:720px;font-size:12px}
+      thead th{padding:10px 9px}
+      tbody td,tfoot td{padding:9px 9px}
+      .filter-row{padding:10px;gap:8px}
+      .field{min-width:130px}
+      .topbar-inner>div[style*="font-size:12px"]{display:block!important}
+    }
+    @media print{
+      .menu-toggle,.nav-backdrop,.nav-shell{display:none!important}
+      .page-wrap{padding:0!important}
+      table{min-width:0!important;font-size:10px!important}
+      th,td{padding:5px!important}
+    }
+
   </style>
 </head>
 <body>
@@ -733,6 +805,7 @@
   <!-- Header -->
   <header class="topbar">
     <div class="topbar-inner">
+      <button type="button" class="menu-toggle" aria-label="فتح قائمة التنقل" aria-expanded="false" onclick="toggleSideMenu()" title="القائمة"><span></span><span></span><span></span></button>
       <div class="brand-box">
         <div class="brand-badge" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -761,10 +834,11 @@
     </div>
   </header>
 
-  <!-- Navigation Tabs -->
-  <div class="nav-shell">
+  <!-- Side Navigation -->
+  <button type="button" class="nav-backdrop" id="nav-backdrop" aria-label="إغلاق القائمة" onclick="toggleSideMenu(false)"></button>
+  <aside class="nav-shell" id="side-menu" aria-label="القائمة الرئيسية">
     <nav class="nav-scroll" id="nav-tabs"></nav>
-  </div>
+  </aside>
 
   <!-- Main Workspace -->
   <main class="page-wrap">
@@ -1491,9 +1565,23 @@
       `;
     }
 
+    function toggleSideMenu(force) {
+      const menu=document.getElementById('side-menu');
+      const backdrop=document.getElementById('nav-backdrop');
+      const trigger=document.querySelector('.menu-toggle');
+      if(!menu||!backdrop)return;
+      const open=typeof force==='boolean'?force:!menu.classList.contains('open');
+      menu.classList.toggle('open',open);
+      backdrop.classList.toggle('open',open);
+      if(trigger)trigger.setAttribute('aria-expanded',open?'true':'false');
+      document.body.classList.toggle('menu-open',open);
+    }
+
     function setTab(id) {
       activeTab = id;
+      toggleSideMenu(false);
       renderApp();
+      window.scrollTo(0,0);
     }
 
     function renderKPIs(rep) {
