@@ -1932,7 +1932,8 @@
           <div class="field"><label>من المستودع</label><select id="f-tr-from">${whs.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
           <div class="field"><label>إلى المستودع</label><select id="f-tr-to">${whs.map((w,i)=>`<option value="${esc(w.id)}" ${i===1?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
           <div class="field"><label>الكمية (كغ)</label><input id="f-tr-qty" type="number" step="0.1" min="0.1" value="1"/></div>
-          <div class="field"><label>تكلفة النقل (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div>
+          <div class="field"><label>تكلفة النقل المدفوعة (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div>
+          <div class="field"><label>الدفع من</label><select id="f-tr-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-tr-notes"/></div>
         </div>`,
         `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-sky" onclick="saveTransfer()">تنفيذ المناقلة</button>`);
@@ -1944,7 +1945,12 @@
       const stock=calcWarehouse('', '', from).find(x=>x.id===itemId);
       if(!stock||qty>stock.closeQty+0.0001)return showToast('الكمية أكبر من الرصيد المتاح في المستودع المصدر',true);
       state.transfers=state.transfers||[];
-      state.transfers.push({id:'tr_'+Date.now(),date,fromWarehouseId:from,toWarehouseId:to,lines:[{itemId,qty}],transportCost:cost,notes:document.getElementById('f-tr-notes').value.trim()});
+      const transferId='tr_'+Date.now();
+      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines:[{itemId,qty}],transportCost:cost,notes:document.getElementById('f-tr-notes').value.trim()});
+      if(cost>0){
+        if(!state.accounts.some(a=>a.id==='acc_exp_trans'))state.accounts.push({id:'acc_exp_trans',code:'621',name:'نقل وتوزيع الطلبات',category:'المصاريف العمومية',costCenter:'المبيعات والتوزيع',nature:'مدين',opening:0});
+        state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:document.getElementById('f-tr-pay').value,amount:cost,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+(findItem(itemId)?.name||'صنف')});
+      }
       persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث رصيدي المستودعين');
     }
 
@@ -2867,8 +2873,9 @@
       const paidAmount = paymentType === 'نقدي' ? total : Number(document.getElementById('f-sal-paid').value || 0);
 
       const warehouseId=document.getElementById('f-sal-wh').value;
-      const availableMap=calcWarehouse('','',warehouseId);
-      for(const line of lines){const row=availableMap.find(x=>x.id===line.itemId);const oldQty=editId?Number((state.salesInvoices.find(x=>x.id===editId)?.warehouseId||'wh_main')===warehouseId?(state.salesInvoices.find(x=>x.id===editId)?.lines||[]).filter(z=>z.itemId===line.itemId).reduce((n,z)=>n+Number(z.qty||0),0):0):0;if(!row||line.qty>row.closeQty+oldQty+0.0001)return showToast('الكمية المباعة تتجاوز رصيد الصنف في المستودع المحدد: '+(findItem(line.itemId)?.name||''),true);}
+      const availableMap=calcWarehouse('','',warehouseId),oldSale=editId?state.salesInvoices.find(x=>x.id===editId):null;
+      const requiredByItem={};lines.forEach(line=>requiredByItem[line.itemId]=(requiredByItem[line.itemId]||0)+line.qty);
+      for(const [itemId,required] of Object.entries(requiredByItem)){const row=availableMap.find(x=>x.id===itemId);const oldQty=oldSale&&(oldSale.warehouseId||'wh_main')===warehouseId?(oldSale.lines||[]).filter(z=>z.itemId===itemId).reduce((n,z)=>n+Number(z.qty||0),0):0;if(!row||required>row.closeQty+oldQty+0.0001)return showToast('الكمية المباعة تتجاوز رصيد الصنف في المستودع المحدد: '+(findItem(itemId)?.name||''),true);}
       const obj = {
         id: editId || ('sal_' + Date.now()),
         warehouseId,
