@@ -12,8 +12,17 @@ async function sha(text) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(text)))].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function makeCode() {
-  const bytes=crypto.getRandomValues(new Uint8Array(12));
-  return [...bytes].map(b=>ALPHABET[b % ALPHABET.length]).join("");
+  // Rejection sampling avoids modulo bias when mapping random bytes to 62 symbols.
+  let out = "";
+  const limit = 256 - (256 % ALPHABET.length);
+  while (out.length < 12) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    for (const b of bytes) {
+      if (b < limit) out += ALPHABET[b % ALPHABET.length];
+      if (out.length === 12) break;
+    }
+  }
+  return out;
 }
 async function sign(payload, env) {
   if (!env.PRIVATE_KEY_PKCS8) throw new Error("Signing key is not configured");
