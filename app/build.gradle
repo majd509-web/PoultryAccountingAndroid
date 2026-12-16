@@ -1,4 +1,3 @@
-
 plugins { id 'com.android.application' }
 
 android {
@@ -9,7 +8,22 @@ android {
         applicationId 'com.example.poultryaccounting'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
+    }
+
+    signingConfigs {
+        stable {
+            storeFile file("$rootDir/app/release.keystore")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias "poultryrelease"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.stable
+        }
     }
 }
