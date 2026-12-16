@@ -643,6 +643,74 @@
     .invoice-total{margin-top:12px;padding:14px;border-radius:14px;background:#e8f7f5;color:#075b60;font-weight:900;text-align:center}
     @media(max-width:640px){.topbar{padding:11px 12px}.brand-title{font-size:.93rem}.brand-sub{font-size:.68rem}.topbar-actions{width:100%}.invoice-line{grid-template-columns:1fr 1fr;padding:12px 42px 12px 10px}.invoice-line .field:first-child,.invoice-line .field:nth-child(2){grid-column:1/-1}.modal-card{max-height:calc(100dvh - 16px)}}
 
+
+    /* Modern ERP shell and dashboard redesign */
+    :root{--bg-app:#f4f7fb;--ink-900:#142235;--brand-950:#102b43;--brand-800:#14566a;--brand-600:#087f8c;--brand-500:#20b7aa;--radius-lg:20px;--radius-md:14px;--shadow-sm:0 5px 18px rgba(20,40,65,.055);--shadow-md:0 14px 36px rgba(20,40,65,.12)}
+    body{background:#f4f7fb;color:#142235}
+    .topbar{background:linear-gradient(115deg,#102337 0%,#153f56 60%,#087f8c 100%);border:0;padding:16px 22px}
+    .topbar-inner{max-width:1600px}.brand-badge{width:50px;height:50px;border-radius:17px;box-shadow:0 8px 22px #051c2b55}
+    .brand-title{font-size:1.12rem;letter-spacing:-.25px}.brand-sub{color:#c1e6e9}
+    .status-chip{background:#0d948822;border-color:#5eead455;color:#d6fffa}
+    .nav-shell{position:fixed;z-index:45;right:0;top:0;bottom:0;width:254px;padding:18px 13px;background:#fff;border:0;border-left:1px solid #e8eef4;box-shadow:8px 0 30px #1023370a;overflow-y:auto}
+    .nav-scroll{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0;overflow:visible}
+    .sidebar-heading{display:flex;align-items:center;gap:12px;padding:13px 10px 24px;border-bottom:1px solid #edf1f5;margin-bottom:16px}
+    .sidebar-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#0b8990,#1cb9a7);color:white;display:grid;place-items:center;font-size:23px;box-shadow:0 7px 16px #0b899033}
+    .sidebar-heading b{display:block;font-size:15px;color:#142235}.sidebar-heading small{display:block;font-size:11px;color:#91a0b2;margin-top:2px}
+    .sidebar-group-label{font-size:10px;font-weight:900;color:#9aa8b7;padding:0 12px 8px;letter-spacing:.5px}
+    .nav-btn{width:100%;justify-content:flex-start;text-align:right;min-height:47px;padding:9px 12px;border:1px solid transparent;border-radius:13px;background:transparent;color:#607185;font-size:13px;gap:8px}
+    .nav-btn:hover{background:#f3f8fa;border-color:#e7eff2;color:#123447}
+    .nav-btn.active{background:linear-gradient(100deg,#e8f7f5,#f1fbfa);border-color:#d6efeb;color:#087f8c;box-shadow:inset -3px 0 #13a89c}
+    .nav-label{flex:1}.nav-chevron{font-size:20px;opacity:.5}
+    .sidebar-footer{margin:22px 6px 8px;padding:12px 10px;border-radius:12px;background:#f4f8fa;color:#8192a3;font-size:10px;display:flex;align-items:center;gap:8px}
+    .sidebar-live{width:7px;height:7px;border-radius:50%;background:#20b77a;box-shadow:0 0 0 4px #20b77a20}
+    .page-wrap{max-width:1600px;margin:0 254px 0 0;padding:25px 26px 60px}
+    .kpi-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:20px}
+    .kpi-card{padding:17px 18px;border:1px solid #e8eef3;border-right:0;border-radius:17px;position:relative;overflow:hidden}
+    .kpi-card:after{content:'';position:absolute;right:0;top:0;bottom:0;width:4px;background:#0d9488}
+    .kpi-card.amber:after{background:#e5a13b}.kpi-card.sky:after{background:#3996ce}.kpi-card.violet:after{background:#7c72d8}.kpi-card.rose:after{background:#e36b76}
+    .kpi-title{font-size:12px}.kpi-value{font-size:clamp(17px,1.7vw,25px);margin-top:5px}
+    .panel{border:1px solid #e7edf3;border-radius:21px;padding:22px;box-shadow:0 7px 24px #172f4708}
+    .panel-head{border-bottom:1px solid #edf1f5;padding-bottom:16px;margin-bottom:18px}
+    .panel-title{font-size:16px}.btn{border-radius:12px;font-weight:800}
+    .home-welcome{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:24px 26px;margin:0 0 18px;border-radius:22px;background:linear-gradient(115deg,#102b43,#14566a 66%,#087f8c);color:white;position:relative;overflow:hidden}
+    .home-welcome:after{content:'✦';position:absolute;left:8%;top:-40px;font-size:180px;color:#ffffff0b;pointer-events:none}
+    .welcome-eyebrow{font-size:11px;color:#91e4db;font-weight:900;letter-spacing:.7px}
+    .welcome-copy h2{font-size:24px;margin:5px 0 4px;font-weight:900}.welcome-copy p{font-size:12px;color:#c5dbe3}
+    .welcome-date{position:relative;z-index:1;background:#ffffff14;border:1px solid #ffffff25;border-radius:15px;padding:12px 16px;min-width:145px}
+    .welcome-date span,.welcome-date small{display:block;color:#b9d8e0;font-size:10px}.welcome-date b{display:block;font-size:13px;margin:4px 0}
+    .quick-section,.home-section-links{background:#fff;border:1px solid #e7edf3;border-radius:20px;padding:19px;margin-bottom:18px;box-shadow:0 6px 20px #172f4706}
+    .quick-section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .quick-section-head b{display:block;font-size:15px;color:#172b40}.quick-section-head small{display:block;font-size:11px;color:#91a0b0;margin-top:2px}
+    .quick-count{font-size:10px;color:#078b86;background:#e9f8f6;padding:6px 10px;border-radius:20px;font-weight:900}
+    .quick-actions{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px}
+    .quick-action{border:1px solid #e8eef3;background:#fff;border-radius:16px;padding:15px 12px;text-align:right;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:130px;cursor:pointer;transition:.18s}
+    .quick-action:active{transform:scale(.98)}.quick-action:hover{transform:translateY(-3px);box-shadow:0 10px 22px #17364b12;border-color:#cfe4e5}
+    .qa-icon{width:35px;height:35px;border-radius:12px;display:grid;place-items:center;font-size:19px;font-weight:900;margin-bottom:5px}
+    .quick-action b{font-size:12px;color:#1a3045}.quick-action small{font-size:10px;color:#8a9aab;line-height:1.5}
+    .qa-sale .qa-icon{background:#e4f7f0;color:#15976a}.qa-buy .qa-icon{background:#fff4df;color:#c88721}.qa-cut .qa-icon{background:#e8efff;color:#5577ca}.qa-transfer .qa-icon{background:#e6f5f8;color:#16849a}.qa-voucher .qa-icon{background:#f0eaff;color:#7a5bc3}.qa-reports .qa-icon{background:#ffecef;color:#d46b83}
+    .module-links{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+    .module-links button{border:1px solid #edf1f5;background:#f9fbfd;border-radius:13px;padding:12px 10px;text-align:right;display:grid;grid-template-columns:30px 1fr;column-gap:8px;align-items:center;cursor:pointer}
+    .module-links button>span{grid-row:span 2;font-size:21px}.module-links button b{font-size:11px;color:#294056}.module-links button small{font-size:9px;color:#91a0b0;margin-top:2px}
+    .module-links button:hover{background:#f0f8f8;border-color:#d7ecea}
+    .home-section-title{display:flex;align-items:baseline;gap:12px;margin:22px 2px 12px}.home-section-title b{font-size:15px}.home-section-title small{font-size:10px;color:#91a0b0}
+    .chart-card{border:1px solid #e8eef3;border-radius:17px;padding:17px}
+    .filter-row{border:1px solid #e8eef3;border-radius:15px;background:#fbfcfe}
+    @media(max-width:1100px){.quick-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.module-links{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:760px){
+      .topbar{padding:11px 13px}.topbar-inner{gap:8px}.brand-badge{width:40px;height:40px}.brand-title{font-size:13px}.brand-sub{font-size:9px;max-width:290px}.topbar-inner>div[style*="font-size:12px"]{display:none}.topbar-actions{width:100%;gap:6px}.topbar-actions .btn{font-size:10px;min-height:34px}
+      .nav-shell{top:auto;bottom:0;right:0;left:0;width:auto;height:70px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));border-left:0;border-top:1px solid #e5edf2;box-shadow:0 -8px 28px #10233712;overflow-x:auto;overflow-y:hidden}
+      .nav-scroll{height:100%;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.nav-scroll::-webkit-scrollbar{display:none}
+      .sidebar-heading,.sidebar-group-label,.sidebar-footer{display:none}
+      .nav-btn{width:auto;min-width:82px;max-width:110px;min-height:52px;flex:0 0 auto;justify-content:center;text-align:center;padding:6px 9px;border-radius:12px;font-size:10px;white-space:normal;line-height:1.25}
+      .nav-label{display:block}.nav-chevron{display:none}
+      .page-wrap{margin:0;padding:14px 11px 92px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi-card{padding:12px 13px}.kpi-value{font-size:18px}.kpi-title{font-size:10px}.kpi-note{font-size:9px}
+      .panel{padding:13px;border-radius:17px}.home-welcome{padding:18px 16px;border-radius:17px}.welcome-copy h2{font-size:19px}.welcome-copy p{font-size:10px;max-width:210px}.welcome-date{min-width:108px;padding:9px}.welcome-date b{font-size:10px}
+      .quick-section,.home-section-links{padding:13px;border-radius:17px}.quick-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.quick-action{min-height:112px;padding:12px 10px}.quick-action b{font-size:11px}.quick-action small{font-size:9px}
+      .module-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.module-links button{padding:10px 8px}.module-links button b{font-size:10px}.module-links button small{font-size:8px}
+      .home-section-title{display:block}.home-section-title small{display:block;margin-top:3px}
+    }
+    @media(max-width:380px){.welcome-date{display:none}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-action{min-height:105px}}
+
   </style>
 </head>
 <body>
@@ -1411,11 +1479,16 @@
     function renderNav() {
       const nav = document.getElementById('nav-tabs');
       if (!nav) return;
-      nav.innerHTML = TABS.map(t => `
+      nav.innerHTML = `
+        <div class="sidebar-heading"><span class="sidebar-mark">✦</span><div><b>لوحة الإدارة</b><small>التنقل الرئيسي</small></div></div>
+        <div class="sidebar-group-label">القائمة الرئيسية</div>
+      ` + TABS.map(t => `
         <button type="button" class="nav-btn ${activeTab === t.id ? 'active' : ''}" onclick="setTab('${t.id}')">
-          ${t.label}
+          <span class="nav-label">${t.label}</span><span class="nav-chevron">‹</span>
         </button>
-      `).join('');
+      `).join('') + `
+        <div class="sidebar-footer"><span class="sidebar-live"></span> النظام يعمل · الحفظ التلقائي</div>
+      `;
     }
 
     function setTab(id) {
@@ -1552,8 +1625,34 @@
             </div>
           </div>
 
+          <section class="home-welcome">
+            <div class="welcome-copy"><span class="welcome-eyebrow">نظام الإدارة والمحاسبة</span><h2>أهلاً بك في مركز التحكم</h2><p>كل عمليات المدبح والمبيعات والمخزون والحسابات في مكان واحد.</p></div>
+            <div class="welcome-date"><span>الفترة الحالية</span><b>${esc(dateFrom || 'كل الفترات')}</b><small>حتى ${esc(dateTo || 'اليوم')}</small></div>
+          </section>
+          <section class="quick-section">
+            <div class="quick-section-head"><div><b>الوصول السريع</b><small>ابدأ العملية مباشرة</small></div><span class="quick-count">6 عمليات</span></div>
+            <div class="quick-actions">
+              <button class="quick-action qa-sale" onclick="openSaleModal()"><span class="qa-icon">↗</span><b>فاتورة مبيع</b><small>بيع من مستودع أو أكثر</small></button>
+              <button class="quick-action qa-buy" onclick="openPurchaseModal()"><span class="qa-icon">＋</span><b>فاتورة شراء</b><small>إدخال بضاعة للمخزون</small></button>
+              <button class="quick-action qa-cut" onclick="openBatchModal()"><span class="qa-icon">✂</span><b>ذبح وتقطيع</b><small>تحويل الخام إلى أصناف</small></button>
+              <button class="quick-action qa-transfer" onclick="setTab('warehouse')"><span class="qa-icon">⇄</span><b>المناقلات والجرد</b><small>إدارة المستودعات والبراد</small></button>
+              <button class="quick-action qa-voucher" onclick="openVoucherModal()"><span class="qa-icon">د.إ</span><b>سند قبض / دفع</b><small>الصندوق والمصاريف</small></button>
+              <button class="quick-action qa-reports" onclick="setTab('finals')"><span class="qa-icon">▤</span><b>التقارير المالية</b><small>الأرباح والقوائم الختامية</small></button>
+            </div>
+          </section>
+          <section class="home-section-links">
+            <div class="quick-section-head"><div><b>إدارة النظام</b><small>كل أقسام البرنامج</small></div></div>
+            <div class="module-links">
+              <button onclick="setTab('items')"><span>🥩</span><b>الأصناف والمواد</b><small>تعريف وأسعار وأرصدة</small></button>
+              <button onclick="setTab('parties')"><span>🤝</span><b>الزبائن والموردون</b><small>الأرصدة والذمم</small></button>
+              <button onclick="setTab('accounts')"><span>🌳</span><b>شجرة الحسابات</b><small>الأصول والإيرادات والمصاريف</small></button>
+              <button onclick="setTab('statements')"><span>📒</span><b>اليومية والكشوف</b><small>حركة الحسابات</small></button>
+              <button onclick="setTab('guide')"><span>❔</span><b>دليل الاستخدام</b><small>شرح وظائف البرنامج</small></button>
+            </div>
+          </section>
           ${renderPeriodFilter()}
 
+          <div class="home-section-title"><b>مؤشرات الأداء والتحليل</b><small>تتحدث تلقائياً حسب الفترة المحددة</small></div>
           <div class="grid-2">
             <div class="chart-card">
               <div class="chart-head"><span>💰 السيولة والذمم والمخزون</span><span class="pill pill-green">مباشر</span></div>
