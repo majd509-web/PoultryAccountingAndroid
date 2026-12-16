@@ -2892,8 +2892,8 @@
         '<div class="form-2col">'+
         '<div class="field"><label>رقم العملية</label><input id="f-bat-no" value="'+esc(b?b.batchNo:'T-'+(101+state.batches.length))+'"></div>'+
         '<div class="field"><label>التاريخ</label><input id="f-bat-date" type="date" value="'+esc(b?b.date:isoDate(0))+'"></div>'+
-        '<div class="field"><label>المادة الخام</label><select id="f-bat-input-item">'+itemOptions+'</select></div>'+
-        '<div class="field"><label>مستودع المادة الخام</label><select id="f-bat-input-wh">'+whOptions+'</select></div>'+
+        '<div class="field"><label>المادة الخام</label><select id="f-bat-input-item" onchange="refreshBatchInputCost()">'+itemOptions+'</select></div>'+
+        '<div class="field"><label>مستودع المادة الخام</label><select id="f-bat-input-wh" onchange="refreshBatchInputCost()">'+whOptions+'</select></div>'+
         '<div class="field"><label>الكمية المستهلكة</label><input id="f-bat-input-qty" type="number" step="0.001" value="'+Number(input.qty||0)+'"></div>'+
         '<div class="field"><label>كلفة الوحدة</label><input id="f-bat-input-cost" type="number" readonly value="0"></div>'+
         '<div class="field"><label>مصاريف الذبح / التقطيع</label><input id="f-bat-exp" type="number" min="0" value="'+Number(b?.directExpenses||0)+'"></div>'+
