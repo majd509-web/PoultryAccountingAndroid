@@ -760,7 +760,8 @@
         purchaseInvoices: [],
         vouchers: [],
         warehouses: [{ id: 'wh_main', name: 'المستودع الرئيسي' }],
-        transfers: []
+        transfers: [],
+        adjustments: []
       };
     }
 
@@ -926,7 +927,8 @@
           purchaseInvoices: Array.isArray(parsed.purchaseInvoices) ? parsed.purchaseInvoices : [],
           vouchers: Array.isArray(parsed.vouchers) ? parsed.vouchers : [],
           warehouses: Array.isArray(parsed.warehouses) && parsed.warehouses.length ? parsed.warehouses : [{ id: 'wh_main', name: 'المستودع الرئيسي' }],
-          transfers: Array.isArray(parsed.transfers) ? parsed.transfers : []
+          transfers: Array.isArray(parsed.transfers) ? parsed.transfers : [],
+          adjustments: Array.isArray(parsed.adjustments) ? parsed.adjustments : []
         };
       } catch (e) {
         return getZeroState();
@@ -1018,7 +1020,7 @@
       state.batches.forEach(b=>analyzeBatch(b).cutRows.forEach(r=>{if(r.unitCost>0)latestUnitCost[r.itemId]=r.unitCost;}));
       state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId==='itm_live'&&Number(l.price||0)>0)latestUnitCost.itm_live=Number(l.price);}));
       return state.items.map(item=>{
-        let beforeIn=0,beforeOut=0,inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0;
+        let beforeIn=0,beforeOut=0,inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
         const openingQty = (!warehouseId || warehouseId === 'wh_main') ? Number(item.openingQty||0) : 0;
         state.batches.forEach(b=>{
           if (warehouseId && (b.warehouseId || 'wh_main') !== warehouseId) return;
@@ -1029,9 +1031,10 @@
         });
         state.purchaseInvoices.forEach(p=>{if(warehouseId && (p.warehouseId||'wh_main')!==warehouseId)return;const bef=fromD&&p.date<fromD,inside=inPeriod(p.date,fromD,toD);(p.lines||[]).forEach(l=>{if(l.itemId===item.id){if(bef)beforeIn+=Number(l.qty||0);else if(inside)inPurchase+=Number(l.qty||0);}});});
         state.salesInvoices.forEach(v=>{if(warehouseId && (v.warehouseId||'wh_main')!==warehouseId)return;const bef=fromD&&v.date<fromD,inside=inPeriod(v.date,fromD,toD);(v.lines||[]).forEach(l=>{if(l.itemId===item.id){if(bef)beforeOut+=Number(l.qty||0);else if(inside)outSales+=Number(l.qty||0);}});});
+        (state.adjustments||[]).forEach(a=>{if(warehouseId && (a.warehouseId||'wh_main')!==warehouseId)return;const bef=fromD&&a.date<fromD,inside=inPeriod(a.date,fromD,toD);if(a.itemId!==item.id)return;const q=Number(a.qty||0);if(bef){if(q>=0)beforeIn+=q;else beforeOut+=Math.abs(q);}else if(inside){if(q>=0)inAdjust+=q;else outAdjust+=Math.abs(q);}});
         (state.transfers||[]).forEach(t=>{const bef=fromD&&t.date<fromD,inside=inPeriod(t.date,fromD,toD);(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;const q=Number(l.qty||0);if(warehouseId){if(t.fromWarehouseId===warehouseId){if(bef)beforeOut+=q;else if(inside)outTransfers+=q;}if(t.toWarehouseId===warehouseId){if(bef)beforeIn+=q;else if(inside)inTransfers+=q;}}});});
-        const openQty=openingQty+beforeIn-beforeOut,closeQty=openQty+inCutting+inPurchase+inTransfers-outSales-outCutting-outTransfers,unitCost=latestUnitCost[item.id]||Number(item.openingCost||item.wholesale||0),stockValue=closeQty*unitCost,lowStock=closeQty<=Number(item.minStock||0);
-        return {...item,openQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,closeQty,unitCost,stockValue,lowStock};
+        const openQty=openingQty+beforeIn-beforeOut,closeQty=openQty+inCutting+inPurchase+inTransfers+inAdjust-outSales-outCutting-outTransfers-outAdjust,unitCost=latestUnitCost[item.id]||Number(item.openingCost||item.wholesale||0),stockValue=closeQty*unitCost,lowStock=closeQty<=Number(item.minStock||0);
+        return {...item,openQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,closeQty,unitCost,stockValue,lowStock};
       });
     }
 
@@ -1894,6 +1897,7 @@
               <button type="button" class="btn btn-ghost btn-xs" onclick="openWarehouseModal()">+ مستودع جديد</button>
               <button type="button" class="btn btn-sky btn-xs" onclick="openTransferModal()">⇄ مناقلة بين المستودعات</button>
               <button type="button" class="btn btn-emerald btn-xs" onclick="openItemModal()">+ إضافة صنف</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="openStockAdjustModal()">± تسوية جرد / تالف</button>
             </div>
           </div>
           <div class="form-2col" style="margin-bottom:12px">
@@ -1901,15 +1905,41 @@
             <div class="field"><label>إجمالي قيمة مخزون هذا المستودع</label><input readonly value="${fmtNum(totalVal)} ${esc(state.settings.currency)}"/></div>
           </div>
           ${renderPeriodFilter()}
-          <div class="tbl-wrap"><table><thead><tr><th>الرمز</th><th>الصنف</th><th>أول الفترة</th><th>وارد تفكيك</th><th>وارد شراء</th><th>وارد مناقلة</th><th>مبيع</th><th>صادر مناقلة</th><th>الرصيد</th><th>تكلفة الوحدة</th><th>قيمة المخزون</th></tr></thead>
-          <tbody>${rows.map(w=>`<tr><td>${esc(w.code)}</td><td><strong>${esc(w.name)}</strong></td><td class="num">${fmtDec(w.openQty,1)}</td><td class="num pos">+${fmtDec(w.inCutting,1)}</td><td class="num pos">+${fmtDec(w.inPurchase,1)}</td><td class="num pos">+${fmtDec(w.inTransfers,1)}</td><td class="num neg">-${fmtDec(w.outSales+w.outCutting,1)}</td><td class="num neg">-${fmtDec(w.outTransfers,1)}</td><td class="num"><strong>${fmtDec(w.closeQty,1)} ${esc(w.unit)}</strong></td><td class="num">${fmtNum(w.unitCost)}</td><td class="num">${fmtNum(w.stockValue)}</td></tr>`).join('')}</tbody>
+          <div class="tbl-wrap"><table><thead><tr><th>الرمز</th><th>الصنف</th><th>أول الفترة</th><th>وارد تفكيك</th><th>وارد شراء</th><th>وارد مناقلة</th><th>تسوية زيادة</th><th>مبيع</th><th>تسوية نقص</th><th>صادر مناقلة</th><th>الرصيد</th><th>تكلفة الوحدة</th><th>قيمة المخزون</th></tr></thead>
+          <tbody>${rows.map(w=>`<tr><td>${esc(w.code)}</td><td><strong>${esc(w.name)}</strong></td><td class="num">${fmtDec(w.openQty,1)}</td><td class="num pos">+${fmtDec(w.inCutting,1)}</td><td class="num pos">+${fmtDec(w.inPurchase,1)}</td><td class="num pos">+${fmtDec(w.inTransfers,1)}</td><td class="num pos">+${fmtDec(w.inAdjust,1)}</td><td class="num neg">-${fmtDec(w.outSales+w.outCutting,1)}</td><td class="num neg">-${fmtDec(w.outAdjust,1)}</td><td class="num neg">-${fmtDec(w.outTransfers,1)}</td><td class="num"><strong>${fmtDec(w.closeQty,1)} ${esc(w.unit)}</strong>${w.lowStock?'<span class="badge badge-danger" style="display:block">مخزون منخفض</span>':''}</td><td class="num">${fmtNum(w.unitCost)}</td><td class="num">${fmtNum(w.stockValue)}</td></tr>`).join('')}</tbody>
           <tfoot><tr><td colspan="10">إجمالي قيمة المخزون بالمستودع</td><td class="num">${fmtNum(totalVal)} ${esc(state.settings.currency)}</td></tr></tfoot></table></div>
           <div class="panel-head" style="margin-top:16px"><div class="panel-title">سجل المناقلات بين المستودعات</div></div>
           <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>من</th><th>إلى</th><th>الصنف</th><th>الكمية</th><th>تكلفة النقل المسجلة</th><th>البيان</th></tr></thead><tbody>
           ${transferRows.map(t=>(t.lines||[]).map(l=>`<tr><td>${esc(t.date)}</td><td>${esc(warehouseName(t.fromWarehouseId))}</td><td>${esc(warehouseName(t.toWarehouseId))}</td><td>${esc(findItem(l.itemId)?.name||l.itemId)}</td><td class="num">${fmtDec(l.qty,1)} كغ</td><td class="num">${fmtNum(t.transportCost||0)}</td><td>${esc(t.notes||'')}</td></tr>`).join('')).join('')||'<tr><td colspan="7">لا توجد مناقلات مسجلة.</td></tr>'}
           </tbody></table></div>
+          <div class="panel-head" style="margin-top:16px"><div class="panel-title">آخر تسويات الجرد والتالف</div></div>
+          <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>المستودع</th><th>الصنف</th><th>الزيادة/النقص</th><th>السبب</th></tr></thead><tbody>${(state.adjustments||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,30).map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(warehouseName(a.warehouseId))}</td><td>${esc(findItem(a.itemId)?.name||a.itemId)}</td><td class="num">${Number(a.qty)>=0?'+':''}${fmtDec(a.qty,1)} كغ</td><td>${esc(a.reason||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد تسويات جرد.</td></tr>'}</tbody></table></div>
           <div class="callout" style="margin-top:10px">المناقلة لا تنشئ شراءً جديداً ولا تغيّر ذمة المورد. تكلفة النقل تحفظ في سجل المناقلة كبند مستقل، ولا تغيّر سعر شراء الصنف تلقائياً.</div>
         </div>`;
+    }
+
+    function openStockAdjustModal(){
+      const whs=warehouseList();
+      openModal('تسوية جرد أو تسجيل تالف',`
+        <div class="form-2col">
+          <div class="field"><label>التاريخ</label><input id="f-adj-date" type="date" value="${isoDate(0)}"/></div>
+          <div class="field"><label>المستودع</label><select id="f-adj-wh">${whs.map(w=>`<option value="${esc(w.id)}" ${w.id===activeWarehouseId?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>الصنف</label><select id="f-adj-item">${state.items.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>نوع التسوية</label><select id="f-adj-type"><option value="minus">نقص / تالف / فاقد</option><option value="plus">زيادة جرد</option></select></div>
+          <div class="field"><label>الكمية بالكيلو</label><input id="f-adj-qty" type="number" min="0.1" step="0.1" value="1"/></div>
+          <div class="field"><label>السبب</label><select id="f-adj-reason"><option>فرق جرد فعلي</option><option>تالف</option><option>فساد أو انتهاء صلاحية</option><option>فاقد تشغيل</option><option>تصحيح رصيد افتتاحي</option><option>سبب آخر</option></select></div>
+          <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-adj-notes" placeholder="تفاصيل إضافية"/></div>
+        </div>`,
+        `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-sky" onclick="saveStockAdjustment()">حفظ التسوية</button>`);
+    }
+    function saveStockAdjustment(){
+      const date=document.getElementById('f-adj-date').value||isoDate(0),warehouseId=document.getElementById('f-adj-wh').value,itemId=document.getElementById('f-adj-item').value,qty=Number(document.getElementById('f-adj-qty').value||0),type=document.getElementById('f-adj-type').value,reason=document.getElementById('f-adj-reason').value,notes=document.getElementById('f-adj-notes').value.trim();
+      if(!itemId||qty<=0)return showToast('أدخل الصنف والكمية الصحيحة',true);
+      const delta=type==='minus'?-qty:qty;
+      if(delta<0){const stock=calcWarehouse('','',warehouseId).find(x=>x.id===itemId);if(!stock||qty>stock.closeQty+0.0001)return showToast('كمية النقص أكبر من الرصيد المتاح',true);}
+      state.adjustments=state.adjustments||[];
+      state.adjustments.push({id:'adj_'+Date.now(),date,warehouseId,itemId,qty:delta,reason,notes});
+      persistState();closeModal();renderApp();showToast('تم حفظ تسوية المخزون');
     }
 
     function openWarehouseModal(){
@@ -3277,7 +3307,8 @@
             purchaseInvoices: Array.isArray(payload.purchaseInvoices) ? payload.purchaseInvoices : [],
             vouchers: Array.isArray(payload.vouchers) ? payload.vouchers : [],
             warehouses: Array.isArray(payload.warehouses) && payload.warehouses.length ? payload.warehouses : [{ id: 'wh_main', name: 'المستودع الرئيسي' }],
-            transfers: Array.isArray(payload.transfers) ? payload.transfers : []
+            transfers: Array.isArray(payload.transfers) ? payload.transfers : [],
+            adjustments: Array.isArray(payload.adjustments) ? payload.adjustments : []
           };
           persistState();
           closeModal();
