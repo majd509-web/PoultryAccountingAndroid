@@ -746,6 +746,8 @@
           { id: 'acc_cash', code: '101', name: 'الصندوق النقدي (الكاش)', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
           { id: 'acc_bank', code: '102', name: 'البنك والحوالات', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
           { id: 'acc_inv_raw', code: '103', name: 'مخزون الفروج الني', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
+          { id: 'acc_inv_cold', code: '104', name: 'كلفة تبريد مخزون البراد', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
+          { id: 'acc_cogs_cold', code: '502', name: 'تكلفة التبريد المحملة على المبيعات', category: 'تكلفة المبيعات', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_cap', code: '301', name: 'رأس المال', category: 'حقوق الملكية', costCenter: 'الإدارة والمحل', nature: 'دائن', opening: 0 },
           { id: 'acc_rev_sales', code: '401', name: 'إيرادات مبيعات الفروج والقطع', category: 'الإيرادات', costCenter: 'المبيعات والتوزيع', nature: 'دائن', opening: 0 },
           { id: 'acc_cogs_live', code: '501', name: 'مشتريات الفروج الحي والني', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
@@ -918,7 +920,7 @@
         const def = getZeroState();
         return {
           settings: { ...def.settings, ...(parsed.settings || {}) },
-          accounts: Array.isArray(parsed.accounts) ? (parsed.accounts.some(a => a.id === 'acc_inv_raw') ? parsed.accounts : [...parsed.accounts, def.accounts.find(a => a.id === 'acc_inv_raw') || { id: 'acc_inv_raw', code: '103', name: 'مخزون الفروج الني', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 }]) : def.accounts,
+          accounts: Array.isArray(parsed.accounts) ? [...parsed.accounts,...def.accounts.filter(d=>['acc_inv_raw','acc_inv_cold','acc_cogs_cold'].includes(d.id)&&!parsed.accounts.some(a=>a.id===d.id))] : def.accounts,
           items: Array.isArray(parsed.items) ? parsed.items : [],
           customers: Array.isArray(parsed.customers) ? parsed.customers : [],
           suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : [],
@@ -1038,11 +1040,11 @@
         }));
         events.sort((a,b)=>a.date.localeCompare(b.date)||a.seq-b.seq);
         const balances={};
-        const ensure=wh=>balances[wh]||(balances[wh]={qty:0,value:0});
+        const ensure=wh=>balances[wh]||(balances[wh]={qty:0,value:0,coldValue:0});
         const main=ensure('wh_main');
         main.qty=Number(item.openingQty||0);
-        main.value=main.qty*Number(item.openingCost||item.wholesale||0);
-        let openQty=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.qty:0):main.qty),openValue=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.value:0):main.value),openCaptured=!fromD;
+        main.value=main.qty*Number(item.openingCost||item.wholesale||0);main.coldValue=0;
+        let openQty=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.qty:0):main.qty),openValue=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.value:0):main.value),openColdValue=0,openCaptured=!fromD;
         const apply=e=>{
           if(e.kind==='in'){
             const x=ensure(e.wh),q=e.qty,c=Math.max(0,e.unitCost);
@@ -1053,7 +1055,7 @@
           }else if(e.kind==='adjust'){
             const x=ensure(e.wh),q=e.qty;
             if(q>0){const avg=x.qty>0?x.value/x.qty:Number(item.openingCost||item.wholesale||0);x.qty+=q;x.value+=q*avg;}
-            else {const take=Math.min(-q,Math.max(0,x.qty)),avg=x.qty>0?x.value/x.qty:0;x.qty-=take;x.value=Math.max(0,x.value-take*avg);}
+            else {const take=Math.min(-q,Math.max(0,x.qty)),avg=x.qty>0?x.value/x.qty:0,coldPerKg=x.qty>0?x.coldValue/x.qty:0;x.qty-=take;x.value=Math.max(0,x.value-take*avg);x.coldValue=Math.max(0,x.coldValue-take*coldPerKg);}
           }else if(e.kind==='transfer'){
             const src=ensure(e.from),dst=ensure(e.to),q=Math.min(e.qty,Math.max(0,src.qty)),avg=src.qty>0?src.value/src.qty:0,moved=q*avg;
             src.qty-=q;src.value=Math.max(0,src.value-moved);dst.qty+=q;dst.value+=moved+e.coldCost;
@@ -1063,7 +1065,7 @@
           if(fromD&&!openCaptured&&e.date>=fromD){
             const x=warehouseId?ensure(warehouseId):null;
             openQty=x?x.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
-            openValue=x?x.value:Object.values(balances).reduce((n,v)=>n+v.value,0);
+            openValue=x?x.value:Object.values(balances).reduce((n,v)=>n+v.value,0);openColdValue=x?x.coldValue:Object.values(balances).reduce((n,v)=>n+v.coldValue,0);
             openCaptured=true;
           }
           if(toD&&e.date>toD)return;
@@ -1076,7 +1078,7 @@
         }
         const chosen=warehouseId?ensure(warehouseId):null;
         const closeQty=chosen?chosen.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
-        const stockValue=chosen?chosen.value:Object.values(balances).reduce((n,v)=>n+v.value,0);
+        const stockValue=chosen?chosen.value:Object.values(balances).reduce((n,v)=>n+v.value,0),coldStockValue=chosen?chosen.coldValue:Object.values(balances).reduce((n,v)=>n+v.coldValue,0);
         const unitCost=closeQty>0?stockValue/closeQty:Number(item.openingCost||item.wholesale||0);
         let inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
         state.batches.forEach(b=>{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});});
@@ -1084,7 +1086,7 @@
         state.salesInvoices.forEach(v=>{if(warehouseId&&(v.warehouseId||'wh_main')!==warehouseId)return;if(inPeriod(v.date,fromD,toD))(v.lines||[]).forEach(l=>{if(l.itemId===item.id)outSales+=Number(l.qty||0);});});
         (state.transfers||[]).forEach(t=>{if(!inPeriod(t.date,fromD,toD))return;(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;if(!warehouseId||t.toWarehouseId===warehouseId)inTransfers+=Number(l.qty||0);if(!warehouseId||t.fromWarehouseId===warehouseId)outTransfers+=Number(l.qty||0);});});
         (state.adjustments||[]).forEach(a=>{if((!warehouseId||(a.warehouseId||'wh_main')===warehouseId)&&a.itemId===item.id&&inPeriod(a.date,fromD,toD)){if(Number(a.qty)>=0)inAdjust+=Number(a.qty);else outAdjust+=Math.abs(Number(a.qty));}});
-        result.push({...item,openQty,openValue,unitCost,stockValue,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
+        result.push({...item,openQty,openValue,openColdValue,coldStockValue,unitCost,stockValue,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
       });
       return result;
     }
@@ -2041,10 +2043,16 @@
       const transferId='tr_'+Date.now();
       state.transfers=state.transfers||[];
       state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,coldStorageCost:isColdWarehouse(to)?coldCost:0,notes:document.getElementById('f-tr-notes').value.trim()});
+      const itemNames=lines.map(l=>findItem(l.itemId)?.name||l.itemId).join('، ');
+      const payAccount=document.getElementById('f-tr-pay').value;
       if(cost>0){
         if(!state.accounts.some(a=>a.id==='acc_exp_trans'))state.accounts.push({id:'acc_exp_trans',code:'621',name:'نقل وتوزيع الطلبات',category:'المصاريف العمومية',costCenter:'المبيعات والتوزيع',nature:'مدين',opening:0});
-        const itemNames=lines.map(l=>findItem(l.itemId)?.name||l.itemId).join('، ');
-        state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:document.getElementById('f-tr-pay').value,amount:cost,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+itemNames});
+        state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:payAccount,amount:cost,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+itemNames});
+      }
+      if(coldCost>0){
+        if(!state.accounts.some(a=>a.id==='acc_inv_cold'))state.accounts.push({id:'acc_inv_cold',code:'104',name:'كلفة تبريد مخزون البراد',category:'الأصول المتداولة',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
+        if(!state.accounts.some(a=>a.id==='acc_cogs_cold'))state.accounts.push({id:'acc_cogs_cold',code:'502',name:'تكلفة التبريد المحملة على المبيعات',category:'تكلفة المبيعات',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
+        state.vouchers.push({id:'vch_cold_'+transferId,vchNo:'CL-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_inv_cold',accountId:payAccount,amount:coldCost,notes:'رسملة كلفة تبريد بضاعة: '+warehouseName(to)+' • '+itemNames});
       }
       persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث كلفة المخزون');
     }
