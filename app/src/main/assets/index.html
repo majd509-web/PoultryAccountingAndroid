@@ -783,7 +783,21 @@
       th,td{padding:5px!important}
     }
 
-  </style>
+  /* Unified table system: readable Arabic text, isolated numbers and safe mobile scrolling */
+.tbl-wrap,.erp-table-scroll{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #dfe7ee;border-radius:12px;background:#fff;scrollbar-width:thin}
+.tbl-wrap table,.erp-table-scroll table,table.erp-table{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;margin:0;line-height:1.55;font-size:13px;direction:rtl}
+table.erp-table[data-cols='13']{min-width:1580px}table.erp-table[data-cols='12']{min-width:1480px}table.erp-table[data-cols='11']{min-width:1370px}table.erp-table[data-cols='10']{min-width:1260px}table.erp-table[data-cols='9']{min-width:1150px}table.erp-table[data-cols='8']{min-width:1040px}table.erp-table[data-cols='7']{min-width:930px}table.erp-table[data-cols='6']{min-width:820px}table.erp-table[data-cols='5']{min-width:710px}table.erp-table[data-cols='4']{min-width:620px}table.erp-table[data-cols='3']{min-width:540px}table.erp-table[data-cols='2']{min-width:480px}
+table.erp-table thead th{position:static;white-space:normal;min-width:88px;max-width:220px;padding:12px 10px;text-align:center;vertical-align:middle;line-height:1.5;overflow-wrap:break-word;background:#142b40;color:#fff;border-bottom:2px solid #20a99f}
+table.erp-table tbody td,table.erp-table tfoot td{min-width:78px;padding:11px 10px;text-align:right;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.6;border-bottom:1px solid #e8edf2}
+table.erp-table tbody tr:nth-child(even){background:#f7fafc}table.erp-table tbody tr:hover{background:#edf7f8}table.erp-table tbody tr:last-child td{border-bottom:0}
+table.erp-table td:first-child,table.erp-table th:first-child{min-width:95px}table.erp-table td:nth-child(2),table.erp-table th:nth-child(2){min-width:120px}
+table.erp-table td.num,table.erp-table td .num{direction:ltr;unicode-bidi:isolate;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums;overflow-wrap:normal;word-break:keep-all}table.erp-table td.num{min-width:105px}
+table.erp-table td .pill{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.45;vertical-align:middle}table.erp-table td button{margin:2px;white-space:nowrap;vertical-align:middle}
+table.erp-table td.cell-date{direction:ltr;unicode-bidi:isolate;text-align:center;white-space:nowrap;min-width:112px}table.erp-table td.cell-description{min-width:170px;max-width:280px;overflow-wrap:anywhere}
+table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid #cbd5e1}.panel .tbl-wrap,.panel .erp-table-scroll{margin-top:10px}
+@media(max-width:760px){.page-wrap{padding:12px 9px 28px}.panel{padding:12px;margin-bottom:12px}.panel-head{align-items:flex-start;gap:9px}.panel-title{font-size:14px;line-height:1.5}.filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:9px;padding:10px}.filter-row .field{min-width:0;width:100%}.filter-row .btn{width:100%;min-width:0}.field{min-width:0;width:100%}table.erp-table{font-size:12px}table.erp-table thead th{padding:10px 8px;font-size:11px}table.erp-table tbody td,table.erp-table tfoot td{padding:9px 8px;font-size:11px}table.erp-table td.num{min-width:95px}.invoice-line{min-width:0}.tbl-wrap,.erp-table-scroll{border-radius:10px}}
+@media(max-width:360px){.filter-row{grid-template-columns:minmax(0,1fr)}.panel{padding:10px}}
+</style>
 </head>
 <body>
 
@@ -3522,6 +3536,25 @@
     /* =========================================================================
        6. رسم التطبيق وتشغيله
        ========================================================================= */
+    function normalizeRenderedTables(root) {
+      if (!root) return;
+      root.querySelectorAll('table').forEach(table => {
+        table.classList.add('erp-table');
+        const header = table.querySelector('thead tr:first-child');
+        const cols = header ? header.querySelectorAll('th').length : (table.querySelector('tr') ? table.querySelector('tr').children.length : 1);
+        table.dataset.cols = String(cols);
+        const wrap = table.parentElement;
+        if (!wrap || (!wrap.classList.contains('tbl-wrap') && !wrap.classList.contains('erp-table-scroll'))) {
+          const scroller = document.createElement('div'); scroller.className = 'erp-table-scroll';
+          table.parentNode.insertBefore(scroller, table); scroller.appendChild(table);
+        } else { wrap.classList.add('tbl-wrap'); }
+        table.querySelectorAll('tbody td').forEach(td => {
+          const value = (td.textContent || '').trim();
+          if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) td.classList.add('cell-date');
+          if (value.length > 34 && !td.querySelector('button')) td.classList.add('cell-description');
+        });
+      });
+    }
     function renderApp() {
       try {
         renderNav();
@@ -3545,6 +3578,7 @@
           case 'guide': ws.innerHTML = viewGuide(); break;
           default: ws.innerHTML = viewDashboard(rep);
         }
+        normalizeRenderedTables(ws);
       } catch (e) {
         const banner = document.getElementById('runtime-error-banner');
         if (banner) {
