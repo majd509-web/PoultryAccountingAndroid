@@ -1928,28 +1928,42 @@
       openModal('مناقلة صنف بين مستودعين',`
         <div class="form-2col">
           <div class="field"><label>التاريخ</label><input id="f-tr-date" type="date" value="${isoDate(0)}"/></div>
-          <div class="field"><label>الصنف</label><select id="f-tr-item">${items.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')}</select></div>
+          <div class="field" style="grid-column:1/-1"><label>الأصناف والكميات المراد نقلها</label><div id="f-tr-rows">${transferRowHtml(items[0]?.id||'',1)}</div><button type="button" class="btn btn-ghost btn-xs" onclick="addTransferRow()">+ إضافة صنف آخر</button></div>
           <div class="field"><label>من المستودع</label><select id="f-tr-from">${whs.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
           <div class="field"><label>إلى المستودع</label><select id="f-tr-to">${whs.map((w,i)=>`<option value="${esc(w.id)}" ${i===1?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
-          <div class="field"><label>الكمية (كغ)</label><input id="f-tr-qty" type="number" step="0.1" min="0.1" value="1"/></div>
+          
           <div class="field"><label>تكلفة النقل المدفوعة (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div>
           <div class="field"><label>الدفع من</label><select id="f-tr-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-tr-notes"/></div>
         </div>`,
         `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-sky" onclick="saveTransfer()">تنفيذ المناقلة</button>`);
     }
+    function transferRowHtml(itemId='',qty=1){
+      return `<div class="form-2col f-tr-row" style="margin:6px 0;padding:8px;border:1px solid #e2e8f0;border-radius:8px">
+        <div class="field"><label>الصنف</label><select class="tr-item">${state.items.map(i=>`<option value="${esc(i.id)}" ${i.id===itemId?'selected':''}>${esc(i.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>الكمية (كغ)</label><input class="tr-qty" type="number" min="0.1" step="0.1" value="${Number(qty||0)}"/></div>
+      </div>`;
+    }
+    function addTransferRow(){
+      const host=document.getElementById('f-tr-rows');if(!host)return;
+      host.insertAdjacentHTML('beforeend',transferRowHtml(state.items[0]?.id||'',1));
+    }
     function saveTransfer(){
-      const itemId=document.getElementById('f-tr-item').value,from=document.getElementById('f-tr-from').value,to=document.getElementById('f-tr-to').value,qty=Number(document.getElementById('f-tr-qty').value||0),cost=Number(document.getElementById('f-tr-cost').value||0),date=document.getElementById('f-tr-date').value||isoDate(0);
+      const from=document.getElementById('f-tr-from').value,to=document.getElementById('f-tr-to').value,cost=Number(document.getElementById('f-tr-cost').value||0),date=document.getElementById('f-tr-date').value||isoDate(0);
       if(from===to)return showToast('اختر مستودعين مختلفين',true);
-      if(qty<=0||cost<0)return showToast('تحقق من الكمية وتكلفة النقل',true);
-      const stock=calcWarehouse('', '', from).find(x=>x.id===itemId);
-      if(!stock||qty>stock.closeQty+0.0001)return showToast('الكمية أكبر من الرصيد المتاح في المستودع المصدر',true);
-      state.transfers=state.transfers||[];
+      if(cost<0)return showToast('تحقق من تكلفة النقل',true);
+      const lines=[],required={};
+      document.querySelectorAll('.f-tr-row').forEach(row=>{const itemId=row.querySelector('.tr-item').value,qty=Number(row.querySelector('.tr-qty').value||0);if(qty>0){lines.push({itemId,qty});required[itemId]=(required[itemId]||0)+qty;}});
+      if(!lines.length)return showToast('أدخل صنفاً وكمية صحيحة',true);
+      const stock=calcWarehouse('','',from);
+      for(const [itemId,qty] of Object.entries(required)){const row=stock.find(x=>x.id===itemId);if(!row||qty>row.closeQty+0.0001)return showToast('الكمية تتجاوز الرصيد المتاح للصنف: '+(findItem(itemId)?.name||''),true);}
       const transferId='tr_'+Date.now();
-      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines:[{itemId,qty}],transportCost:cost,notes:document.getElementById('f-tr-notes').value.trim()});
+      state.transfers=state.transfers||[];
+      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,notes:document.getElementById('f-tr-notes').value.trim()});
       if(cost>0){
         if(!state.accounts.some(a=>a.id==='acc_exp_trans'))state.accounts.push({id:'acc_exp_trans',code:'621',name:'نقل وتوزيع الطلبات',category:'المصاريف العمومية',costCenter:'المبيعات والتوزيع',nature:'مدين',opening:0});
-        state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:document.getElementById('f-tr-pay').value,amount:cost,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+(findItem(itemId)?.name||'صنف')});
+        const itemNames=lines.map(l=>findItem(l.itemId)?.name||l.itemId).join('، ');
+        state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:document.getElementById('f-tr-pay').value,amount:cost,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+itemNames});
       }
       persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث رصيدي المستودعين');
     }
