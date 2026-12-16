@@ -1042,7 +1042,7 @@
         const main=ensure('wh_main');
         main.qty=Number(item.openingQty||0);
         main.value=main.qty*Number(item.openingCost||item.wholesale||0);
-        let openQty=0,openValue=0,openCaptured=!fromD;
+        let openQty=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.qty:0):main.qty),openValue=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.value:0):main.value),openCaptured=!fromD;
         const apply=e=>{
           if(e.kind==='in'){
             const x=ensure(e.wh),q=e.qty,c=Math.max(0,e.unitCost);
@@ -1960,8 +1960,8 @@
           <tbody>${rows.map(w=>`<tr><td>${esc(w.code)}</td><td><strong>${esc(w.name)}</strong></td><td class="num">${fmtDec(w.openQty,1)}</td><td class="num pos">+${fmtDec(w.inCutting,1)}</td><td class="num pos">+${fmtDec(w.inPurchase,1)}</td><td class="num pos">+${fmtDec(w.inTransfers,1)}</td><td class="num pos">+${fmtDec(w.inAdjust,1)}</td><td class="num neg">-${fmtDec(w.outSales+w.outCutting,1)}</td><td class="num neg">-${fmtDec(w.outAdjust,1)}</td><td class="num neg">-${fmtDec(w.outTransfers,1)}</td><td class="num"><strong>${fmtDec(w.closeQty,1)} ${esc(w.unit)}</strong>${w.lowStock?'<span class="badge badge-danger" style="display:block">مخزون منخفض</span>':''}</td><td class="num">${fmtNum(w.unitCost)}</td><td class="num">${fmtNum(w.stockValue)}</td></tr>`).join('')}</tbody>
           <tfoot><tr><td colspan="12">إجمالي قيمة المخزون بالمستودع</td><td class="num">${fmtNum(totalVal)} ${esc(state.settings.currency)}</td></tr></tfoot></table></div>
           <div class="panel-head" style="margin-top:16px"><div class="panel-title">سجل المناقلات بين المستودعات</div></div>
-          <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>من</th><th>إلى</th><th>الصنف</th><th>الكمية</th><th>تكلفة النقل المسجلة</th><th>البيان</th></tr></thead><tbody>
-          ${transferRows.map(t=>(t.lines||[]).map(l=>`<tr><td>${esc(t.date)}</td><td>${esc(warehouseName(t.fromWarehouseId))}</td><td>${esc(warehouseName(t.toWarehouseId))}</td><td>${esc(findItem(l.itemId)?.name||l.itemId)}</td><td class="num">${fmtDec(l.qty,1)} كغ</td><td class="num">${fmtNum(t.transportCost||0)}</td><td>${esc(t.notes||'')}</td></tr>`).join('')).join('')||'<tr><td colspan="7">لا توجد مناقلات مسجلة.</td></tr>'}
+          <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>من</th><th>إلى</th><th>الصنف</th><th>الكمية</th><th>تكلفة النقل</th><th>كلفة التبريد</th><th>البيان</th></tr></thead><tbody>
+          ${transferRows.map(t=>(t.lines||[]).map(l=>`<tr><td>${esc(t.date)}</td><td>${esc(warehouseName(t.fromWarehouseId))}</td><td>${esc(warehouseName(t.toWarehouseId))}</td><td>${esc(findItem(l.itemId)?.name||l.itemId)}</td><td class="num">${fmtDec(l.qty,1)} كغ</td><td class="num">${fmtNum(t.transportCost||0)}</td><td class="num">${fmtNum(t.coldStorageCost||0)}</td><td>${esc(t.notes||'')}</td></tr>`).join('')).join('')||'<tr><td colspan="7">لا توجد مناقلات مسجلة.</td></tr>'}
           </tbody></table></div>
           <div class="panel-head" style="margin-top:16px"><div class="panel-title">آخر تسويات الجرد والتالف</div></div>
           <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>المستودع</th><th>الصنف</th><th>الزيادة/النقص</th><th>السبب</th></tr></thead><tbody>${(state.adjustments||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,30).map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(warehouseName(a.warehouseId))}</td><td>${esc(findItem(a.itemId)?.name||a.itemId)}</td><td class="num">${Number(a.qty)>=0?'+':''}${fmtDec(a.qty,1)} كغ</td><td>${esc(a.reason||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد تسويات جرد.</td></tr>'}</tbody></table></div>
