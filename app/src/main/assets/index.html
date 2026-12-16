@@ -1064,11 +1064,15 @@
       state.batches.forEach(b => {
         const an = analyzeBatch(b);
         if (inPeriod(b.date, fromD, toD)) {
-          if (b.sourceType !== 'raw_stock') periodBatchRaw += an.liveCost;
-          periodBatchExp += Number(b.directExpenses || 0);
+          if (b.sourceType !== 'raw_stock') {
+            periodBatchRaw += an.liveCost;
+            periodBatchExp += Number(b.directExpenses || 0);
+          }
         }
-        if (b.sourceType !== 'raw_stock') applyAcc('acc_cogs_live', an.liveCost, b.date);
-        applyAcc('acc_exp_wages', Number(b.directExpenses || 0), b.date);
+        if (b.sourceType !== 'raw_stock') {
+          applyAcc('acc_cogs_live', an.liveCost, b.date);
+          applyAcc('acc_exp_wages', Number(b.directExpenses || 0), b.date);
+        }
       });
 
       state.salesInvoices.forEach(inv => {
