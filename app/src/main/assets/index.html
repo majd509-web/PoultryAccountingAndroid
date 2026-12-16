@@ -1003,6 +1003,16 @@
     const findSupplier = id => state.suppliers.find(s => s.id === id);
 
     function analyzeBatch(batch) {
+      if(batch && batch.inputMaterial) {
+        const inputQty=Number(batch.inputMaterial.qty||0), inputCost=Number(batch.inputMaterial.unitCost||0);
+        const liveCost=inputQty*inputCost, expenses=Number(batch.directExpenses||0), totalCost=liveCost+expenses;
+        const outputs=(Array.isArray(batch.outputs)?batch.outputs:[]).filter(o=>Number(o.qty||0)>0);
+        const totalCutsKg=outputs.reduce((n,o)=>n+Number(o.qty||0),0);
+        const unitCost=totalCutsKg>0?totalCost/totalCutsKg:0;
+        const cutRows=outputs.map(o=>{const weight=Number(o.qty||0),sellPrice=Number(o.sellPrice||0),cost=weight*unitCost,rev=weight*sellPrice;return {...o,weight,sellPrice,unitCost,cost,rev,profit:rev-cost};});
+        const totalExpectedRev=cutRows.reduce((n,o)=>n+o.rev,0),waste=Math.max(0,inputQty-totalCutsKg);
+        return {liveCost,totalCost,slaughterWasteKg:waste,slaughterWastePct:inputQty>0?waste/inputQty*100:0,totalCutsKg,cuttingWasteKg:waste,totalWasteKg:waste,yieldPct:inputQty>0?totalCutsKg/inputQty*100:0,totalExpectedRev,expectedNet:totalExpectedRev-totalCost,cutRows};
+      }
       const liveW=Number(batch.liveWeight||0), buyP=Number(batch.buyPricePerKg||0), cleanW=Number(batch.slaughteredWeight||0), exp=Number(batch.directExpenses||0);
       const liveCost=liveW*buyP, totalCost=liveCost+exp, slaughterWasteKg=Math.max(0,liveW-cleanW), slaughterWastePct=liveW>0?slaughterWasteKg/liveW*100:0;
       const cuts=Array.isArray(batch.cuts)?batch.cuts.slice():[];
@@ -1030,9 +1040,15 @@
         let seq=0;
         const push=(date,kind,data={},priority=3)=>events.push({date:date||'0000-00-00',priority,seq:seq++,kind,...data});
         state.batches.forEach(b=>{
-          const wh=b.warehouseId||'wh_main', an=analyzeBatch(b);
-          if(b.sourceType==='raw_stock'&&item.id==='itm_live')push(b.date,'out',{wh,qty:Number(b.liveWeight||0)},2);
-          an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
+          const an=analyzeBatch(b);
+          if(b.inputMaterial){
+            if(b.inputMaterial.itemId===item.id)push(b.date,'out',{wh:b.inputMaterial.warehouseId||'wh_main',qty:Number(b.inputMaterial.qty||0)},2);
+            an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
+          }else{
+            const wh=b.warehouseId||'wh_main';
+            if(b.sourceType==='raw_stock'&&item.id==='itm_live')push(b.date,'out',{wh,qty:Number(b.liveWeight||0)},2);
+            an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
+          }
         });
         state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(p.date,'in',{wh:p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
         state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(v.date,'out',{wh:v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
@@ -1087,7 +1103,7 @@
         const stockValue=chosen?chosen.value:Object.values(balances).reduce((n,v)=>n+v.value,0),coldStockValue=chosen?chosen.coldValue:Object.values(balances).reduce((n,v)=>n+v.coldValue,0);
         const unitCost=closeQty>0?stockValue/closeQty:Number(item.openingCost||item.wholesale||0);
         let inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
-        state.batches.forEach(b=>{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});});
+        state.batches.forEach(b=>{const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.inputMaterial){if(b.inputMaterial.itemId===item.id&&(!warehouseId||(b.inputMaterial.warehouseId||'wh_main')===warehouseId))outCutting+=Number(b.inputMaterial.qty||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id&&(!warehouseId||(c.warehouseId||'wh_main')===warehouseId))inCutting+=Number(c.weight||0);});}else{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});}});
         state.purchaseInvoices.forEach(p=>{if(warehouseId&&(p.warehouseId||'wh_main')!==warehouseId)return;if(inPeriod(p.date,fromD,toD))(p.lines||[]).forEach(l=>{if(l.itemId===item.id)inPurchase+=Number(l.qty||0);});});
         state.salesInvoices.forEach(v=>{if(warehouseId&&(v.warehouseId||'wh_main')!==warehouseId)return;if(inPeriod(v.date,fromD,toD))(v.lines||[]).forEach(l=>{if(l.itemId===item.id)outSales+=Number(l.qty||0);});});
         (state.transfers||[]).forEach(t=>{if(!inPeriod(t.date,fromD,toD))return;(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;if(!warehouseId||t.toWarehouseId===warehouseId)inTransfers+=Number(l.qty||0);if(!warehouseId||t.fromWarehouseId===warehouseId)outTransfers+=Number(l.qty||0);});});
@@ -2863,49 +2879,83 @@
 
     // --- الذبح والتقطيع (إضافة / تعديل / حذف) ---
     function openBatchModal(editId=null) {
-      const b=editId?state.batches.find(x=>x.id===editId):null,cutItems=state.items.filter(i=>!['itm_live','itm_whole'].includes(i.id)),rawItem=state.items.find(i=>i.id==='itm_live'),batchWh=b?.warehouseId||'wh_main',rawWh=calcWarehouse('','',batchWh).find(i=>i.id==='itm_live'),rawAvailable=Number(rawWh?.closeQty||0);
-      const rawAverageCost=Number(rawWh?.unitCost||rawItem?.openingCost||0);
-      openModal(b?'تعديل وجبة ذبح وتقطيع':'تسجيل وجبة ذبح وتقطيع جديدة',`
-        <div class="callout" style="margin-bottom:10px;">المخزون المتاح من الفروج الني: <strong>${fmtDec(rawAvailable,1)} كغ</strong><br>تكلفة الكيلو التقديرية: <strong>${fmtNum(rawAverageCost)}</strong><br>التفكيك يخصم الخام من المخزون ولا ينشئ فاتورة مورد.</div>
-        <div class="form-2col" style="margin-bottom:12px;">
-          <div class="field"><label>رقم الوجبة</label><input id="f-bat-no" value="${esc(b?b.batchNo:'B-'+(101+state.batches.length))}"/></div>
-          <div class="field"><label>التاريخ</label><input id="f-bat-date" type="date" value="${esc(b?b.date:isoDate(0))}"/></div>
-          <div class="field"><label>مستودع الخام والناتج</label><select id="f-bat-wh">${warehouseList().map(w=>`<option value="${esc(w.id)}" ${w.id===batchWh?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
-          <div class="field"><label>كمية الفروج الني المستهلكة (كغ)</label><input id="f-bat-live" type="number" step="0.1" max="${rawAvailable}" value="${b?Number(b.liveWeight||0):0}"/></div>
-          <div class="field"><label>تكلفة الكيلو من المخزون</label><input id="f-bat-price" type="number" value="${b?Number(b.buyPricePerKg||0):Math.round(rawAverageCost)}" readonly/></div>
-          <div class="field"><label>الوزن بعد الذبح والتنظيف (كغ)</label><input id="f-bat-clean" type="number" step="0.1" value="${b?Number(b.slaughteredWeight||0):0}"/></div>
-          <div class="field"><label>مصاريف الوجبة المباشرة</label><input id="f-bat-exp" type="number" value="${b?Number(b.directExpenses||0):0}"/></div>
-          <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-bat-notes" value="${esc(b?b.notes:'')}"/></div>
-        </div>
-        <div class="form-2col" style="margin-bottom:12px;background:#f8fafc;padding:10px;border-radius:10px;">
-          <div class="field"><label>وزن فروج كامل منظف ناتج للبيع (كغ)</label><input id="f-bat-whole" type="number" step="0.1" value="${b?Number(b.wholeWeight||0):0}"/></div>
-          <div class="field"><label>سعر بيع كيلو الفروج الكامل المنظف</label><input id="f-bat-whole-price" type="number" value="${b?Number(b.wholeSellPrice||0):Number(state.items.find(i=>i.id==='itm_whole')?.wholesale||0)}"/></div>
-        </div>
-        <div style="font-weight:800;margin-bottom:8px;">أوزان القطع الناتجة (كغ):</div>
-        <div class="tbl-wrap"><table><thead><tr><th>الصنف</th><th>الوزن</th><th>سعر البيع المتوقع</th></tr></thead><tbody>${cutItems.map(it=>{const c=b&&Array.isArray(b.cuts)?b.cuts.find(x=>x.itemId===it.id):null;return `<tr><td><strong>${esc(it.name)}</strong></td><td><input type="number" step="0.1" class="f-cut-w" data-id="${it.id}" value="${c?Number(c.weight||0):0}"/></td><td><input type="number" class="f-cut-p" data-id="${it.id}" value="${c?Number(c.sellPrice||0):Number(it.wholesale||0)}"/></td></tr>`;}).join('')}</tbody></table></div>`,
-        `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-emerald" onclick="saveBatch('${editId||''}')">حفظ وترحيل الوجبة</button>`);
+      const b=editId?state.batches.find(x=>x.id===editId):null;
+      const input=b?.inputMaterial||{itemId:'',warehouseId:'wh_main',qty:0,unitCost:0};
+      const outputs=b?.outputs||(b&&Array.isArray(b.cuts)?b.cuts.map(c=>({itemId:c.itemId,qty:c.weight,warehouseId:b.warehouseId||'wh_main',sellPrice:c.sellPrice})):[]);
+      const itemOptions=state.items.map(i=>'<option value="'+esc(i.id)+'" '+(i.id===input.itemId?'selected':'')+'>'+esc(i.name)+'</option>').join('');
+      const whOptions=warehouseList().map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join('');
+      const rows=outputs.map(o=>batchOutputRowHtml(o.itemId,o.qty,o.warehouseId,o.sellPrice)).join('');
+      openModal(b?'تعديل تحويل مخزون':'ذبح وتقطيع / تحويل مخزون',
+        '<div class="callout">اختر المادة الخام والمستودع والكمية، ثم أضف النواتج وحدد مستودع كل صنف. العملية تحويل داخلي ولا تنشئ فاتورة مورد أو ذمة جديدة. كلفة المادة تُحسب من متوسط كلفتها في المستودع، والمصاريف تُضاف إلى كلفة النواتج.</div>'+
+        '<div class="form-2col">'+
+        '<div class="field"><label>رقم العملية</label><input id="f-bat-no" value="'+esc(b?b.batchNo:'T-'+(101+state.batches.length))+'"></div>'+
+        '<div class="field"><label>التاريخ</label><input id="f-bat-date" type="date" value="'+esc(b?b.date:isoDate(0))+'"></div>'+
+        '<div class="field"><label>المادة الخام</label><select id="f-bat-input-item">'+itemOptions+'</select></div>'+
+        '<div class="field"><label>مستودع المادة الخام</label><select id="f-bat-input-wh">'+whOptions+'</select></div>'+
+        '<div class="field"><label>الكمية المستهلكة</label><input id="f-bat-input-qty" type="number" step="0.001" value="'+Number(input.qty||0)+'"></div>'+
+        '<div class="field"><label>كلفة الوحدة</label><input id="f-bat-input-cost" type="number" readonly value="0"></div>'+
+        '<div class="field"><label>مصاريف الذبح / التقطيع</label><input id="f-bat-exp" type="number" min="0" value="'+Number(b?.directExpenses||0)+'"></div>'+
+        '<div class="field"><label>ملاحظات</label><input id="f-bat-notes" value="'+esc(b?b.notes:'')+'"></div></div>'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0"><strong>الأصناف الناتجة ومستودعاتها</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addBatchOutputRow()">+ إضافة صنف</button></div>'+
+        '<div id="f-bat-output-rows" style="display:flex;flex-direction:column;gap:8px">'+rows+'</div>'+
+        '<div class="callout">التكلفة الإجمالية = كلفة الخام المستهلك + المصاريف. توزع على النواتج بحسب الوزن، وأي فاقد يتحمل ضمن كلفة النواتج.</div>',
+        '<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-emerald" onclick="saveBatch(\''+(editId||'')+'\')">حفظ التحويل</button>');
+      document.getElementById('f-bat-input-item').value=input.itemId||'';
+      document.getElementById('f-bat-input-wh').value=input.warehouseId||'wh_main';
+      refreshBatchInputCost(editId);
+    }
+
+    function batchOutputRowHtml(itemId,qty,warehouseId,sellPrice) {
+      const itemOpts=state.items.map(i=>'<option value="'+esc(i.id)+'" '+(i.id===itemId?'selected':'')+'>'+esc(i.name)+'</option>').join('');
+      const whOpts=warehouseList().map(w=>'<option value="'+esc(w.id)+'" '+(w.id===(warehouseId||'wh_main')?'selected':'')+'>'+esc(w.name)+'</option>').join('');
+      return '<div class="form-2col f-bat-output-row" style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">'+
+        '<div class="field"><label>الصنف الناتج</label><select class="bat-out-item">'+itemOpts+'</select></div>'+
+        '<div class="field"><label>مستودع الناتج</label><select class="bat-out-wh">'+whOpts+'</select></div>'+
+        '<div class="field"><label>الكمية</label><input class="bat-out-qty" type="number" min="0" step="0.001" value="'+Number(qty||0)+'"></div>'+
+        '<div class="field"><label>سعر البيع التقديري</label><input class="bat-out-price" type="number" min="0" value="'+Number(sellPrice||0)+'"></div>'+
+        '<button type="button" class="btn btn-danger btn-xs" onclick="this.closest(\'.f-bat-output-row\').remove()">حذف السطر</button></div>';
+    }
+
+    function addBatchOutputRow() {
+      const first=state.items[0];
+      if(!first)return showToast('أضف الأصناف أولاً',true);
+      document.getElementById('f-bat-output-rows').insertAdjacentHTML('beforeend',batchOutputRowHtml(first.id,0,'wh_main',first.wholesale||0));
+    }
+
+    function refreshBatchInputCost(editId) {
+      const itemId=document.getElementById('f-bat-input-item')?.value,wh=document.getElementById('f-bat-input-wh')?.value||'wh_main';
+      const stock=calcWarehouse('','',wh).find(x=>x.id===itemId);
+      const old=editId?state.batches.find(x=>x.id===editId):null;
+      const available=Number(stock?.closeQty||0)+(old?.inputMaterial?.itemId===itemId&&(old.inputMaterial.warehouseId||'wh_main')===wh?Number(old.inputMaterial.qty||0):0);
+      const cost=Number(stock?.unitCost||0);
+      const costEl=document.getElementById('f-bat-input-cost');if(costEl)costEl.value=cost;
+      const qtyEl=document.getElementById('f-bat-input-qty');if(qtyEl)qtyEl.max=available;
+      const hint=document.getElementById('f-bat-input-hint');if(hint)hint.textContent='المتاح: '+fmtDec(available,3);
     }
 
     function saveBatch(editId) {
-      const liveWeight=Number(document.getElementById('f-bat-live').value||0),old=editId?state.batches.find(x=>x.id===editId):null,warehouseId=document.getElementById('f-bat-wh').value,rawWh=calcWarehouse('','',warehouseId).find(i=>i.id==='itm_live'),available=Number(rawWh?.closeQty||0),checkAvailable=available+((old?.sourceType==='raw_stock'&&(old.warehouseId||'wh_main')===warehouseId)?Number(old.liveWeight||0):0);
-      if(liveWeight<=0)return showToast('أدخل كمية الفروج الني المستهلكة',true);
-      if((!old||old.sourceType==='raw_stock')&&liveWeight>checkAvailable+0.0001)return showToast('الكمية أكبر من مخزون الفروج الني المتاح',true);
-      const we=Array.from(document.querySelectorAll('.f-cut-w')),pe=Array.from(document.querySelectorAll('.f-cut-p')),cuts=[];
-      we.forEach((el,i)=>{const w=Number(el.value||0);if(w>0)cuts.push({itemId:el.dataset.id,weight:w,sellPrice:Number(pe[i]?.value||0)});});
-      const wholeWeight=Number(document.getElementById('f-bat-whole').value||0),clean=Number(document.getElementById('f-bat-clean').value||0),output=wholeWeight+cuts.reduce((n,c)=>n+Number(c.weight||0),0);
-      if(!cuts.length&&wholeWeight<=0)return showToast('أدخل وزن الفروج الكامل المنظف أو صنفاً واحداً على الأقل',true);
-      if(clean<=0||clean>liveWeight)return showToast('تحقق من الوزن بعد التنظيف',true);
-      if(output>clean+0.0001)return showToast('مجموع أوزان الناتج أكبر من الوزن بعد التنظيف',true);
-      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'B-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),sourceType:old?(old.sourceType||'legacy'):'raw_stock',warehouseId,liveWeight,buyPricePerKg:Number(document.getElementById('f-bat-price').value||0),slaughteredWeight:clean,wholeWeight,wholeSellPrice:Number(document.getElementById('f-bat-whole-price').value||0),directExpenses:Number(document.getElementById('f-bat-exp').value||0),cuts};
-      if(editId){state.batches=state.batches.map(x=>x.id===editId?obj:x);showToast('تم تعديل الوجبة وتحديث المخزون');}else{state.batches.push(obj);showToast('تم التفكيك وخصم الخام وإضافة الناتج للمخزون');}
-      persistState();closeModal();renderApp();
+      const old=editId?state.batches.find(x=>x.id===editId):null;
+      const itemId=document.getElementById('f-bat-input-item').value,warehouseId=document.getElementById('f-bat-input-wh').value,qty=Number(document.getElementById('f-bat-input-qty').value||0);
+      const stock=calcWarehouse('','',warehouseId).find(x=>x.id===itemId);
+      const available=Number(stock?.closeQty||0)+(old?.inputMaterial?.itemId===itemId&&(old.inputMaterial.warehouseId||'wh_main')===warehouseId?Number(old.inputMaterial.qty||0):0);
+      const unitCost=Number(stock?.unitCost||0);
+      if(!itemId)return showToast('اختر المادة الخام',true);
+      if(qty<=0)return showToast('أدخل كمية المادة الخام',true);
+      if(qty>available+0.0001)return showToast('الكمية تتجاوز الرصيد المتاح في المستودع المحدد: '+fmtDec(available,3),true);
+      const outputs=Array.from(document.querySelectorAll('.f-bat-output-row')).map(el=>({itemId:el.querySelector('.bat-out-item').value,warehouseId:el.querySelector('.bat-out-wh').value,qty:Number(el.querySelector('.bat-out-qty').value||0),sellPrice:Number(el.querySelector('.bat-out-price').value||0)})).filter(o=>o.itemId&&o.qty>0);
+      if(!outputs.length)return showToast('أضف صنفاً ناتجاً واحداً على الأقل',true);
+      const total=outputs.reduce((n,o)=>n+o.qty,0);
+      if(total>qty+0.0001)return showToast('مجموع النواتج لا يمكن أن يتجاوز كمية المادة الخام المستهلكة',true);
+      const expenses=Number(document.getElementById('f-bat-exp').value||0);
+      if(expenses<0)return showToast('المصاريف لا يمكن أن تكون سالبة',true);
+      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'T-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),inputMaterial:{itemId,warehouseId,qty,unitCost},outputs,directExpenses:expenses,sourceType:'flexible_conversion'};
+      if(editId)state.batches=state.batches.map(x=>x.id===editId?obj:x);else state.batches.push(obj);
+      persistState();closeModal();renderApp();showToast('تم حفظ التحويل: خصم الخام وإضافة النواتج دون إنشاء ذمة مورد');
     }
 
     function deleteBatch(id) {
-      state.batches = state.batches.filter(b => b.id !== id);
-      persistState();
-      showToast('تم حذف الوجبة وتحديث المستودع');
-      renderApp();
+      state.batches=state.batches.filter(b=>b.id!==id);
+      persistState();showToast('تم حذف عملية التحويل وتحديث المستودع');renderApp();
     }
 
     // --- فواتير المبيع (إضافة / تعديل / حذف) ---
