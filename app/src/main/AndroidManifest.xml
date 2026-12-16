@@ -3,6 +3,7 @@
     <application
         android:allowBackup="false"
         android:label="محاسبة مدبح الفروج"
+        android:icon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
