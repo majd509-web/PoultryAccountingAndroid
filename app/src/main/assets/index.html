@@ -1043,7 +1043,7 @@
           const an=analyzeBatch(b);
           if(b.inputMaterial){
             if(b.inputMaterial.itemId===item.id)push(b.date,'out',{wh:b.inputMaterial.warehouseId||'wh_main',qty:Number(b.inputMaterial.qty||0)},2);
-            an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
+            an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:Number(c.unitCost||0),coldUnitCost:Number(b.inputMaterial.coldUnitCost||0)*Number(b.inputMaterial.qty||0)/Math.max(0.000001,an.totalCutsKg)},3);});
           }else{
             const wh=b.warehouseId||'wh_main';
             if(b.sourceType==='raw_stock'&&item.id==='itm_live')push(b.date,'out',{wh,qty:Number(b.liveWeight||0)},2);
@@ -1069,7 +1069,7 @@
         const apply=e=>{
           if(e.kind==='in'){
             const x=ensure(e.wh),q=e.qty,c=Math.max(0,e.unitCost);
-            x.qty+=q;x.value+=q*c;
+            x.qty+=q;x.value+=q*c;x.coldValue+=q*Number(e.coldUnitCost||0);
           }else if(e.kind==='out'){
             const x=ensure(e.wh),q=Math.min(e.qty,Math.max(0,x.qty)),avg=x.qty>0?x.value/x.qty:0,coldPerKg=x.qty>0?x.coldValue/x.qty:0;
             x.qty-=q;x.value=Math.max(0,x.value-q*avg);x.coldValue=Math.max(0,x.coldValue-q*coldPerKg);
@@ -2940,7 +2940,7 @@
       const itemId=document.getElementById('f-bat-input-item').value,warehouseId=document.getElementById('f-bat-input-wh').value,qty=Number(document.getElementById('f-bat-input-qty').value||0);
       const stock=calcWarehouse('','',warehouseId).find(x=>x.id===itemId);
       const available=Number(stock?.closeQty||0)+(old?.inputMaterial?.itemId===itemId&&(old.inputMaterial.warehouseId||'wh_main')===warehouseId?Number(old.inputMaterial.qty||0):0);
-      const unitCost=Number(stock?.unitCost||0);
+      const unitCost=Number(stock?.unitCost||0),coldUnitCost=Number(stock?.closeQty||0)>0?Number(stock?.coldStockValue||0)/Number(stock.closeQty):0;
       if(!itemId)return showToast('اختر المادة الخام',true);
       if(qty<=0)return showToast('أدخل كمية المادة الخام',true);
       if(qty>available+0.0001)return showToast('الكمية تتجاوز الرصيد المتاح في المستودع المحدد: '+fmtDec(available,3),true);
@@ -2950,7 +2950,7 @@
       if(total>qty+0.0001)return showToast('مجموع النواتج لا يمكن أن يتجاوز كمية المادة الخام المستهلكة',true);
       const expenses=Number(document.getElementById('f-bat-exp').value||0);
       if(expenses<0)return showToast('المصاريف لا يمكن أن تكون سالبة',true);
-      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'T-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),inputMaterial:{itemId,warehouseId,qty,unitCost},outputs,directExpenses:expenses,sourceType:'flexible_conversion'};
+      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'T-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),inputMaterial:{itemId,warehouseId,qty,unitCost,coldUnitCost},outputs,directExpenses:expenses,sourceType:'flexible_conversion'};
       if(editId)state.batches=state.batches.map(x=>x.id===editId?obj:x);else state.batches.push(obj);
       persistState();closeModal();renderApp();showToast('تم حفظ التحويل: خصم الخام وإضافة النواتج دون إنشاء ذمة مورد');
     }
