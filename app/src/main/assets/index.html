@@ -745,7 +745,7 @@
         accounts: [
           { id: 'acc_cash', code: '101', name: 'الصندوق النقدي (الكاش)', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
           { id: 'acc_bank', code: '102', name: 'البنك والحوالات', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
-          { id: 'acc_inv_raw', code: '103', name: 'مخزون الفروج الني', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
+          { id: 'acc_inv_raw', code: '103', name: 'مخزون البضاعة', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_inv_cold', code: '104', name: 'كلفة تبريد مخزون البراد', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_cogs_cold', code: '502', name: 'تكلفة التبريد المحملة على المبيعات', category: 'تكلفة المبيعات', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_cap', code: '301', name: 'رأس المال', category: 'حقوق الملكية', costCenter: 'الإدارة والمحل', nature: 'دائن', opening: 0 },
@@ -776,7 +776,7 @@
         accounts: [
           { id: 'acc_cash', code: '101', name: 'الصندوق النقدي (الكاش)', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 12000000 },
           { id: 'acc_bank', code: '102', name: 'البنك والحوالات', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 4500000 },
-          { id: 'acc_inv_raw', code: '103', name: 'مخزون الفروج الني', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
+          { id: 'acc_inv_raw', code: '103', name: 'مخزون البضاعة', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_adv_ahmad', code: '105', name: 'سلفة العامل أحمد', category: 'سلف العمال', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 300000 },
           { id: 'acc_adv_bilal', code: '106', name: 'سلفة العامل بلال', category: 'سلف العمال', costCenter: 'المبيعات والتوزيع', nature: 'مدين', opening: 150000 },
           { id: 'acc_fix_mach', code: '121', name: 'آلات ومعدات الذبح والتقطيع', category: 'الأصول الثابتة', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 20000000 },
@@ -938,6 +938,11 @@
     }
 
     let state = safeLoadState();
+    // ترحيل تسمية الحساب والصنف في البيانات القديمة دون حذف أي رصيد أو حركة.
+    const inventoryAccount = state.accounts.find(a=>a.id==='acc_inv_raw');
+    if(inventoryAccount) inventoryAccount.name='مخزون البضاعة';
+    const rawChickenItem = state.items.find(i=>i.id==='itm_live');
+    if(rawChickenItem){rawChickenItem.name='فروج ني';rawChickenItem.category='مادة خام';}
     let activeTab = 'dashboard';
     let dateFrom = isoDate(-30);
     let dateTo = isoDate(0);
@@ -1023,14 +1028,14 @@
       state.items.forEach(item=>{
         const events=[];
         let seq=0;
-        const push=(date,kind,data={})=>events.push({date:date||'0000-00-00',seq:seq++,kind,...data});
+        const push=(date,kind,data={},priority=3)=>events.push({date:date||'0000-00-00',priority,seq:seq++,kind,...data});
         state.batches.forEach(b=>{
           const wh=b.warehouseId||'wh_main', an=analyzeBatch(b);
-          if(b.sourceType==='raw_stock'&&item.id==='itm_live')push(b.date,'out',{wh,qty:Number(b.liveWeight||0)});
-          an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)});});
+          if(b.sourceType==='raw_stock'&&item.id==='itm_live')push(b.date,'out',{wh,qty:Number(b.liveWeight||0)},2);
+          an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
         });
-        state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(p.date,'in',{wh:p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)});}));
-        state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(v.date,'out',{wh:v.warehouseId||'wh_main',qty:Number(l.qty)});}));
+        state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(p.date,'in',{wh:p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
+        state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(v.date,'out',{wh:v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
         (state.adjustments||[]).forEach(a=>{if(a.itemId===item.id&&Number(a.qty||0)!==0)push(a.date,'adjust',{wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
         (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
           if(l.itemId!==item.id||Number(l.qty||0)<=0)return;
@@ -1038,7 +1043,7 @@
           const coldCost=Number(t.coldStorageCost||0)*(totalQty>0?Number(l.qty||0)/totalQty:0);
           push(t.date,'transfer',{from:t.fromWarehouseId||'wh_main',to:t.toWarehouseId||'wh_main',qty:Number(l.qty),coldCost});
         }));
-        events.sort((a,b)=>a.date.localeCompare(b.date)||a.seq-b.seq);
+        events.sort((a,b)=>a.date.localeCompare(b.date)||a.priority-b.priority||a.seq-b.seq);
         const balances={};
         const ensure=wh=>balances[wh]||(balances[wh]={qty:0,value:0,coldValue:0});
         const main=ensure('wh_main');
@@ -1174,7 +1179,7 @@
         const paid = inv.paymentType === 'نقدي' ? total : Number(inv.paidAmount || 0);
         const rem = Math.max(0, total - paid);
 
-        if (inPeriod(inv.date, fromD, toD)) periodPurchases += total;
+        if (inPeriod(inv.date, fromD, toD)) periodPurchases += (inv.lines || []).reduce((sum,l)=>sum+(l.itemId && findItem(l.itemId) ? Number(l.qty||0)*Number(l.price||0) : 0),0);
         applyAcc(inv.targetAccountId || 'acc_cogs_live', total, inv.date);
         if (paid > 0) applyAcc(inv.payAccount || 'acc_cash', -paid, inv.date);
 
@@ -2859,7 +2864,7 @@
     // --- الذبح والتقطيع (إضافة / تعديل / حذف) ---
     function openBatchModal(editId=null) {
       const b=editId?state.batches.find(x=>x.id===editId):null,cutItems=state.items.filter(i=>!['itm_live','itm_whole'].includes(i.id)),rawItem=state.items.find(i=>i.id==='itm_live'),batchWh=b?.warehouseId||'wh_main',rawWh=calcWarehouse('','',batchWh).find(i=>i.id==='itm_live'),rawAvailable=Number(rawWh?.closeQty||0);
-      const rawAverageCost=(()=>{let q=Number(rawItem?.openingQty||0),v=q*Number(rawItem?.openingCost||0);state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId==='itm_live'){q+=Number(l.qty||0);v+=Number(l.qty||0)*Number(l.price||0);}}));return q>0?v/q:Number(rawItem?.openingCost||0);})();
+      const rawAverageCost=Number(rawWh?.unitCost||rawItem?.openingCost||0);
       openModal(b?'تعديل وجبة ذبح وتقطيع':'تسجيل وجبة ذبح وتقطيع جديدة',`
         <div class="callout" style="margin-bottom:10px;">المخزون المتاح من الفروج الني: <strong>${fmtDec(rawAvailable,1)} كغ</strong><br>تكلفة الكيلو التقديرية: <strong>${fmtNum(rawAverageCost)}</strong><br>التفكيك يخصم الخام من المخزون ولا ينشئ فاتورة مورد.</div>
         <div class="form-2col" style="margin-bottom:12px;">
@@ -3024,7 +3029,7 @@
       const p = editId ? state.purchaseInvoices.find(x => x.id === editId) : null;
       const nextNo = 'P-' + (2001 + state.purchaseInvoices.length);
       const supOpts = state.suppliers.map(s => `<option value="${s.id}" ${p && p.supplierId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-      const itemOpts = `<option value="">-- شراء مصروف / أصل بدون مستودع --</option>` + state.items.map(i => `<option value="${i.id}" ${p && p.lines?.[0]?.itemId === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('');
+      const itemOpts = `<option value="" ${p && !p.lines?.[0]?.itemId ? 'selected' : ''}>-- شراء مصروف / أصل بدون مستودع --</option>` + state.items.map(i => `<option value="${i.id}" ${(p ? p.lines?.[0]?.itemId === i.id : i.id === 'itm_live') ? 'selected' : ''}>${esc(i.name)}</option>`).join('');
       const accOpts = state.accounts.filter(a => !['acc_cash', 'acc_bank', 'acc_cap', 'acc_rev_sales'].includes(a.id)).map(a => `<option value="${a.id}" ${p && p.targetAccountId === a.id ? 'selected' : ''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('');
       const boxOpts = state.accounts.filter(a => ['acc_cash', 'acc_bank'].includes(a.id)).map(a => `<option value="${a.id}" ${p && p.payAccount === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
       const firstLine = p && p.lines?.[0] ? p.lines[0] : { itemId: state.items[0]?.id || '', desc: '', qty: 100, price: 23500 };
@@ -3081,7 +3086,7 @@
         invNo: document.getElementById('f-pur-no').value.trim() || 'P-999',
         date: document.getElementById('f-pur-date').value || isoDate(0),
         supplierId: document.getElementById('f-pur-sup').value,
-        targetAccountId: itemId === 'itm_live' ? 'acc_inv_raw' : document.getElementById('f-pur-acc').value,
+        targetAccountId: itemId ? 'acc_inv_raw' : document.getElementById('f-pur-acc').value,
         paymentType,
         payAccount: document.getElementById('f-pur-box').value,
         paidAmount,
