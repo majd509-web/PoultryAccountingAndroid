@@ -627,6 +627,22 @@
       .tbl-wrap { overflow: visible !important; border: 1px solid #94a3b8 !important; }
       th { background: #e2e8f0 !important; color: #0f172a !important; }
     }
+
+    :root{--bg-app:#f3f6f9;--brand-950:#102b3b;--brand-800:#14566a;--brand-600:#087f8c;--brand-500:#18a6a0;--radius-lg:18px;--radius-md:13px;--shadow-sm:0 3px 12px rgba(15,35,55,.06);--shadow-md:0 10px 28px rgba(15,35,55,.12)}
+    body{font-size:15px;background:linear-gradient(180deg,#f3f7fa,#edf3f6)}
+    .topbar{background:linear-gradient(125deg,#102b3b,#14566a);border-bottom:3px solid #21b6aa}
+    .brand-badge{border-radius:16px;background:linear-gradient(135deg,#21b6aa,#087f8c)}
+    .nav-shell{background:rgba(255,255,255,.97);backdrop-filter:blur(12px)}
+    .nav-scroll{gap:7px;padding:10px 12px}.nav-btn{min-height:44px;padding:9px 14px;border:1px solid #e3ebef;border-radius:13px;background:#fff}.nav-btn.active{background:#102b3b;border-color:#102b3b}
+    .panel,.chart-card,.kpi-card{border-radius:18px;box-shadow:var(--shadow-sm)}.panel{padding:18px;border-color:#e4edf1}
+    .btn{min-height:40px;border-radius:12px;padding:9px 14px}input,select,textarea{min-height:44px;border-radius:12px;font-size:15px}.field label{font-size:.82rem}
+    .invoice-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 9px;padding-bottom:9px;border-bottom:1px solid #e5edf1}
+    .invoice-lines{display:flex;flex-direction:column;gap:10px}.invoice-line{position:relative;display:grid;grid-template-columns:1.3fr 1fr .8fr .9fr 30px;gap:8px;align-items:end;padding:12px 42px 12px 10px;border:1px solid #dfe9ee;background:#f8fbfc;border-radius:15px}
+    .invoice-line .field{min-width:0}.invoice-line .field label{font-size:.75rem}.stock-hint{display:block;color:#087f8c;font-weight:800;font-size:.74rem;margin-top:4px}
+    .line-remove{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:34px;border:0;border-radius:10px;background:#fee2e2;color:#b91c1c;font-size:22px;font-weight:800}
+    .invoice-total{margin-top:12px;padding:14px;border-radius:14px;background:#e8f7f5;color:#075b60;font-weight:900;text-align:center}
+    @media(max-width:640px){.topbar{padding:11px 12px}.brand-title{font-size:.93rem}.brand-sub{font-size:.68rem}.topbar-actions{width:100%}.invoice-line{grid-template-columns:1fr 1fr;padding:12px 42px 12px 10px}.invoice-line .field:first-child,.invoice-line .field:nth-child(2){grid-column:1/-1}.modal-card{max-height:calc(100dvh - 16px)}}
+
   </style>
 </head>
 <body>
@@ -1050,8 +1066,8 @@
             an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
           }
         });
-        state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(p.date,'in',{wh:p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
-        state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(v.date,'out',{wh:v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
+        state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(p.date,'in',{wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
+        state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(v.date,'out',{wh:l.warehouseId||v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
         (state.adjustments||[]).forEach(a=>{if(a.itemId===item.id&&Number(a.qty||0)!==0)push(a.date,'adjust',{wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
         (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
           if(l.itemId!==item.id||Number(l.qty||0)<=0)return;
@@ -1104,8 +1120,8 @@
         const unitCost=closeQty>0?stockValue/closeQty:Number(item.openingCost||item.wholesale||0);
         let inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
         state.batches.forEach(b=>{const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.inputMaterial){if(b.inputMaterial.itemId===item.id&&(!warehouseId||(b.inputMaterial.warehouseId||'wh_main')===warehouseId))outCutting+=Number(b.inputMaterial.qty||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id&&(!warehouseId||(c.warehouseId||'wh_main')===warehouseId))inCutting+=Number(c.weight||0);});}else{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});}});
-        state.purchaseInvoices.forEach(p=>{if(warehouseId&&(p.warehouseId||'wh_main')!==warehouseId)return;if(inPeriod(p.date,fromD,toD))(p.lines||[]).forEach(l=>{if(l.itemId===item.id)inPurchase+=Number(l.qty||0);});});
-        state.salesInvoices.forEach(v=>{if(warehouseId&&(v.warehouseId||'wh_main')!==warehouseId)return;if(inPeriod(v.date,fromD,toD))(v.lines||[]).forEach(l=>{if(l.itemId===item.id)outSales+=Number(l.qty||0);});});
+        state.purchaseInvoices.forEach(p=>{if(!inPeriod(p.date,fromD,toD))return;(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&(!warehouseId||(l.warehouseId||p.warehouseId||'wh_main')===warehouseId))inPurchase+=Number(l.qty||0);});});
+        state.salesInvoices.forEach(v=>{if(!inPeriod(v.date,fromD,toD))return;(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&(!warehouseId||(l.warehouseId||v.warehouseId||'wh_main')===warehouseId))outSales+=Number(l.qty||0);});});
         (state.transfers||[]).forEach(t=>{if(!inPeriod(t.date,fromD,toD))return;(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;if(!warehouseId||t.toWarehouseId===warehouseId)inTransfers+=Number(l.qty||0);if(!warehouseId||t.fromWarehouseId===warehouseId)outTransfers+=Number(l.qty||0);});});
         (state.adjustments||[]).forEach(a=>{if((!warehouseId||(a.warehouseId||'wh_main')===warehouseId)&&a.itemId===item.id&&inPeriod(a.date,fromD,toD)){if(Number(a.qty)>=0)inAdjust+=Number(a.qty);else outAdjust+=Math.abs(Number(a.qty));}});
         result.push({...item,openQty,openValue,openColdValue,coldStockValue,unitCost,stockValue,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
@@ -2965,107 +2981,36 @@
       const nextNo = 'S-' + (1001 + state.salesInvoices.length);
       const cusOpts = state.customers.map(c => `<option value="${c.id}" ${s && s.customerId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
       const boxOpts = state.accounts.filter(a => ['acc_cash', 'acc_bank'].includes(a.id)).map(a => `<option value="${a.id}" ${s && s.payAccount === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
-      const lines = (s && Array.isArray(s.lines) && s.lines.length) ? s.lines : [{ itemId: state.items[0]?.id || '', qty: 10, price: state.items[0]?.wholesale || 0 }];
-
-      openModal(
-        s ? 'تعديل فاتورة مبيع' : 'إصدار فاتورة مبيع جديدة',
-        `
-          <div class="form-2col" style="margin-bottom:12px;">
-            <div class="field"><label>رقم الفاتورة</label><input id="f-sal-no" value="${esc(s ? s.invNo : nextNo)}" /></div>
-            <div class="field"><label>التاريخ</label><input id="f-sal-date" type="date" value="${esc(s ? s.date : isoDate(0))}" /></div>
-            <div class="field"><label>الزبون</label><select id="f-sal-cus">${cusOpts}</select></div>
-            <div class="field">
-              <label>طريقة الدفع</label>
-              <select id="f-sal-type">
-                <option value="نقدي" ${!s || s.paymentType === 'نقدي' ? 'selected' : ''}>نقدي</option>
-                <option value="آجل (ذمم)" ${s && s.paymentType === 'آجل (ذمم)' ? 'selected' : ''}>آجل (ذمم)</option>
-              </select>
-            </div>
-            <div class="field"><label>حساب القبض</label><select id="f-sal-box">${boxOpts}</select></div>
-            <div class="field"><label>المستودع</label><select id="f-sal-wh">${warehouseList().map(w=>`<option value="${esc(w.id)}" ${(s?.warehouseId||'wh_main')===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
-            <div class="field"><label>المدفوع الآن (للآجل)</label><input id="f-sal-paid" type="number" value="${s ? Number(s.paidAmount || 0) : 0}" /></div>
-            <div class="field" style="grid-column:1/-1;"><label>ملاحظات الفاتورة</label><input id="f-sal-notes" value="${esc(s ? s.notes : '')}" /></div>
-          </div>
-
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <strong style="font-size:0.84rem;">بنود الفاتورة:</strong>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="addSaleRow()">+ إضافة سطر</button>
-          </div>
-          <div id="f-sale-rows" style="display:flex; flex-direction:column; gap:8px;">
-            ${lines.map(l => saleRowHtml(l.itemId, l.qty, l.price)).join('')}
-          </div>
-        `,
-        `
-          <button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
-          <button type="button" class="btn btn-emerald" onclick="saveSale('${editId || ''}')">حفظ الفاتورة</button>
-        `
-      );
-    }
-
-    function saleRowHtml(itemId = '', qty = 10, price = 0) {
-      const opts = state.items.map(i => `<option value="${i.id}" data-ws="${i.wholesale}" ${i.id === itemId ? 'selected' : ''}>${esc(i.name)} (${fmtNum(i.wholesale)})</option>`).join('');
-      return `
-        <div class="form-2col f-sale-row" style="background:#f8fafc; padding:8px; border-radius:10px; border:1px solid #e2e8f0;">
-          <div class="field"><label>الصنف</label><select class="sal-i" onchange="onSaleItemChange(this)">${opts}</select></div>
-          <div class="field"><label>الكمية (كغ)</label><input type="number" step="0.1" class="sal-q" value="${Number(qty || 0)}" /></div>
-          <div class="field"><label>السعر</label><input type="number" class="sal-p" value="${Number(price || 0)}" /></div>
+      const lines = (s && Array.isArray(s.lines) && s.lines.length) ? s.lines : [{ itemId: state.items[0]?.id || '', qty: 1, price: state.items[0]?.wholesale || 0, warehouseId:'wh_main' }];
+      openModal(s ? 'تعديل فاتورة مبيع' : 'فاتورة مبيع جديدة', `
+        <div class="form-2col invoice-head">
+          <div class="field"><label>رقم الفاتورة</label><input id="f-sal-no" value="${esc(s ? s.invNo : nextNo)}"></div>
+          <div class="field"><label>التاريخ</label><input id="f-sal-date" type="date" value="${esc(s ? s.date : isoDate(0))}"></div>
+          <div class="field"><label>الزبون</label><select id="f-sal-cus">${cusOpts}</select></div>
+          <div class="field"><label>طريقة الدفع</label><select id="f-sal-type"><option value="نقدي" ${!s || s.paymentType==='نقدي'?'selected':''}>نقدي</option><option value="آجل (ذمم)" ${s && s.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option></select></div>
+          <div class="field"><label>حساب القبض</label><select id="f-sal-box">${boxOpts}</select></div>
+          <div class="field"><label>المدفوع الآن</label><input id="f-sal-paid" type="number" value="${s?Number(s.paidAmount||0):0}"></div>
+          <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-sal-notes" value="${esc(s?s.notes:'')}"></div>
         </div>
-      `;
+        <div class="invoice-section-head"><strong>الأصناف والمستودعات</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addSaleRow()">＋ إضافة صنف</button></div>
+        <div id="f-sale-rows" class="invoice-lines">${lines.map(l=>saleRowHtml(l.itemId,l.qty,l.price,l.warehouseId||s?.warehouseId||'wh_main')).join('')}</div>
+        <div id="f-sale-total" class="invoice-total"></div>
+      `, `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-emerald" onclick="saveSale('${editId||''}')">حفظ الفاتورة</button>`);
+      refreshSaleRows();
     }
-
-    function onSaleItemChange(sel) {
-      const ws = sel.options[sel.selectedIndex]?.dataset?.ws || 0;
-      sel.closest('.f-sale-row').querySelector('.sal-p').value = ws;
+    function saleRowHtml(itemId='',qty=1,price=0,warehouseId='wh_main') {
+      const items=state.items.map(i=>`<option value="${i.id}" data-price="${Number(i.wholesale||0)}" ${i.id===itemId?'selected':''}>${esc(i.name)}</option>`).join('');
+      const wh=warehouseList().map(w=>`<option value="${esc(w.id)}" ${w.id===warehouseId?'selected':''}>${esc(w.name)}</option>`).join('');
+      return `<div class="invoice-line f-sale-row"><div class="field"><label>الصنف</label><select class="sal-i" onchange="onSaleItemChange(this)">${items}</select></div><div class="field"><label>المستودع</label><select class="sal-wh" onchange="refreshSaleRows()">${wh}</select><small class="stock-hint sal-stock">الرصيد: —</small></div><div class="field"><label>الكمية</label><input class="sal-q" type="number" min="0.001" step="0.1" value="${Number(qty||0)}" oninput="refreshSaleRows()"></div><div class="field"><label>سعر الوحدة</label><input class="sal-p" type="number" min="0" value="${Number(price||0)}" oninput="refreshSaleRows()"></div><button type="button" class="line-remove" onclick="this.closest('.f-sale-row').remove();refreshSaleRows()">×</button></div>`;
     }
-
-    function addSaleRow() {
-      const div = document.createElement('div');
-      div.innerHTML = saleRowHtml(state.items[0]?.id || '', 5, state.items[0]?.wholesale || 0);
-      document.getElementById('f-sale-rows').appendChild(div.firstElementChild);
-    }
-
-    function saveSale(editId) {
-      const rows = Array.from(document.querySelectorAll('.f-sale-row'));
-      const lines = [];
-      rows.forEach(r => {
-        const itemId = r.querySelector('.sal-i').value;
-        const qty = Number(r.querySelector('.sal-q').value || 0);
-        const price = Number(r.querySelector('.sal-p').value || 0);
-        if (itemId && qty > 0) lines.push({ itemId, qty, price });
-      });
-      if (!lines.length) return showToast('يرجى إدخال صنف وكمية صحيحة', true);
-
-      const total = lines.reduce((sum, l) => sum + l.qty * l.price, 0);
-      const paymentType = document.getElementById('f-sal-type').value;
-      const paidAmount = paymentType === 'نقدي' ? total : Number(document.getElementById('f-sal-paid').value || 0);
-
-      const warehouseId=document.getElementById('f-sal-wh').value;
-      const availableMap=calcWarehouse('','',warehouseId),oldSale=editId?state.salesInvoices.find(x=>x.id===editId):null;
-      const requiredByItem={};lines.forEach(line=>requiredByItem[line.itemId]=(requiredByItem[line.itemId]||0)+line.qty);
-      for(const [itemId,required] of Object.entries(requiredByItem)){const row=availableMap.find(x=>x.id===itemId);const oldQty=oldSale&&(oldSale.warehouseId||'wh_main')===warehouseId?(oldSale.lines||[]).filter(z=>z.itemId===itemId).reduce((n,z)=>n+Number(z.qty||0),0):0;if(!row||required>row.closeQty+oldQty+0.0001)return showToast('الكمية المباعة تتجاوز رصيد الصنف في المستودع المحدد: '+(findItem(itemId)?.name||''),true);}
-      const obj = {
-        id: editId || ('sal_' + Date.now()),
-        warehouseId,
-        invNo: document.getElementById('f-sal-no').value.trim() || 'S-999',
-        date: document.getElementById('f-sal-date').value || isoDate(0),
-        customerId: document.getElementById('f-sal-cus').value,
-        paymentType,
-        payAccount: document.getElementById('f-sal-box').value,
-        paidAmount,
-        notes: document.getElementById('f-sal-notes').value.trim(),
-        lines
-      };
-
-      if (editId) {
-        state.salesInvoices = state.salesInvoices.map(x => x.id === editId ? obj : x);
-        showToast('تم تعديل فاتورة المبيع وتحديث المستودع والذمم');
-      } else {
-        state.salesInvoices.push(obj);
-        showToast('تم حفظ فاتورة المبيع وخصم الكميات من المستودع');
-      }
-      persistState();
-      closeModal();
-      renderApp();
+    function onSaleItemChange(sel){const row=sel.closest('.f-sale-row');row.querySelector('.sal-p').value=sel.options[sel.selectedIndex]?.dataset?.price||0;refreshSaleRows();}
+    function addSaleRow(){const root=document.getElementById('f-sale-rows');if(!root)return;root.insertAdjacentHTML('beforeend',saleRowHtml(state.items[0]?.id||'',1,state.items[0]?.wholesale||0,'wh_main'));refreshSaleRows();}
+    function refreshSaleRows(){const root=document.getElementById('f-sale-rows');if(!root)return;let total=0;root.querySelectorAll('.f-sale-row').forEach(row=>{const itemId=row.querySelector('.sal-i').value,wh=row.querySelector('.sal-wh').value,stock=calcWarehouse('','',wh).find(x=>x.id===itemId),qty=Number(row.querySelector('.sal-q').value||0),price=Number(row.querySelector('.sal-p').value||0),hint=row.querySelector('.sal-stock');if(hint)hint.textContent='المتاح: '+fmtDec(stock?.closeQty||0,2)+' كغ';total+=qty*price;});const el=document.getElementById('f-sale-total');if(el)el.textContent='إجمالي الفاتورة: '+fmtNum(total)+' '+(state.settings.currency||'ل.س');}
+    function saveSale(editId){const rows=Array.from(document.querySelectorAll('.f-sale-row')),lines=[];rows.forEach(r=>{const itemId=r.querySelector('.sal-i').value,qty=Number(r.querySelector('.sal-q').value||0),price=Number(r.querySelector('.sal-p').value||0),warehouseId=r.querySelector('.sal-wh').value;if(itemId&&qty>0)lines.push({itemId,qty,price,warehouseId});});if(!lines.length)return showToast('أدخل صنفاً وكمية صحيحة',true);
+      const old=editId?state.salesInvoices.find(x=>x.id===editId):null,used={};lines.forEach(l=>used[l.warehouseId+'|'+l.itemId]=(used[l.warehouseId+'|'+l.itemId]||0)+l.qty);
+      for(const key of Object.keys(used)){const [wh,itemId]=key.split('|'),stock=calcWarehouse('','',wh).find(x=>x.id===itemId),oldQty=old?(old.lines||[]).filter(l=>l.itemId===itemId&&(l.warehouseId||old.warehouseId||'wh_main')===wh).reduce((n,l)=>n+Number(l.qty||0),0):0;if(!stock||used[key]>stock.closeQty+oldQty+0.0001)return showToast('الرصيد غير كافٍ في '+warehouseName(wh)+' للصنف '+(findItem(itemId)?.name||''),true);}
+      const total=lines.reduce((n,l)=>n+l.qty*l.price,0),paymentType=document.getElementById('f-sal-type').value,obj={id:editId||('sal_'+Date.now()),warehouseId:'wh_main',invNo:document.getElementById('f-sal-no').value.trim()||'S-999',date:document.getElementById('f-sal-date').value||isoDate(0),customerId:document.getElementById('f-sal-cus').value,paymentType,payAccount:document.getElementById('f-sal-box').value,paidAmount:paymentType==='نقدي'?total:Number(document.getElementById('f-sal-paid').value||0),notes:document.getElementById('f-sal-notes').value.trim(),lines};
+      if(editId)state.salesInvoices=state.salesInvoices.map(x=>x.id===editId?obj:x);else state.salesInvoices.push(obj);persistState();closeModal();renderApp();showToast('تم حفظ فاتورة المبيع وتحديث أرصدة المستودعات');
     }
 
     function deleteSale(id) {
@@ -3076,85 +3021,27 @@
     }
 
     // --- فواتير الشراء (إضافة / تعديل / حذف) ---
-    function openPurchaseModal(editId = null) {
-      const p = editId ? state.purchaseInvoices.find(x => x.id === editId) : null;
-      const nextNo = 'P-' + (2001 + state.purchaseInvoices.length);
-      const supOpts = state.suppliers.map(s => `<option value="${s.id}" ${p && p.supplierId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-      const itemOpts = `<option value="" ${p && !p.lines?.[0]?.itemId ? 'selected' : ''}>-- شراء مصروف / أصل بدون مستودع --</option>` + state.items.map(i => `<option value="${i.id}" ${(p ? p.lines?.[0]?.itemId === i.id : i.id === 'itm_live') ? 'selected' : ''}>${esc(i.name)}</option>`).join('');
-      const accOpts = state.accounts.filter(a => !['acc_cash', 'acc_bank', 'acc_cap', 'acc_rev_sales'].includes(a.id)).map(a => `<option value="${a.id}" ${p && p.targetAccountId === a.id ? 'selected' : ''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('');
-      const boxOpts = state.accounts.filter(a => ['acc_cash', 'acc_bank'].includes(a.id)).map(a => `<option value="${a.id}" ${p && p.payAccount === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
-      const firstLine = p && p.lines?.[0] ? p.lines[0] : { itemId: state.items[0]?.id || '', desc: '', qty: 100, price: 23500 };
-
-      openModal(
-        p ? 'تعديل فاتورة شراء' : 'تسجيل فاتورة شراء جديدة',
-        `
-          <div class="form-2col" style="margin-bottom:12px;">
-            <div class="field"><label>رقم الفاتورة</label><input id="f-pur-no" value="${esc(p ? p.invNo : nextNo)}" /></div>
-            <div class="field"><label>التاريخ</label><input id="f-pur-date" type="date" value="${esc(p ? p.date : isoDate(0))}" /></div>
-            <div class="field"><label>المورد</label><select id="f-pur-sup">${supOpts}</select></div>
-            <div class="field"><label>الحساب في الشجرة</label><select id="f-pur-acc">${accOpts}</select></div>
-            <div class="field">
-              <label>طريقة الدفع</label>
-              <select id="f-pur-type">
-                <option value="آجل (ذمم)" ${!p || p.paymentType === 'آجل (ذمم)' ? 'selected' : ''}>آجل (ذمم)</option>
-                <option value="نقدي" ${p && p.paymentType === 'نقدي' ? 'selected' : ''}>نقدي</option>
-              </select>
-            </div>
-            <div class="field"><label>حساب الدفع</label><select id="f-pur-box">${boxOpts}</select></div>
-            <div class="field"><label>المستودع المستلم</label><select id="f-pur-wh">${warehouseList().map(w=>`<option value="${esc(w.id)}" ${(p?.warehouseId||'wh_main')===w.id?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
-            <div class="field"><label>المدفوع الآن (للآجل)</label><input id="f-pur-paid" type="number" value="${p ? Number(p.paidAmount || 0) : 0}" /></div>
-            <div class="field"><label>ملاحظات</label><input id="f-pur-notes" value="${esc(p ? p.notes : '')}" /></div>
-          </div>
-
-          <div class="form-2col" style="background:#f8fafc; padding:10px; border-radius:10px; border:1px solid #e2e8f0;">
-            <div class="field"><label>الصنف المستودعي</label><select id="f-pur-item">${itemOpts}</select></div>
-            <div class="field"><label>وصف المادة / الأصل</label><input id="f-pur-desc" value="${esc(firstLine.desc || '')}" /></div>
-            <div class="field"><label>الكمية / الوزن</label><input id="f-pur-qty" type="number" step="0.1" value="${Number(firstLine.qty || 0)}" /></div>
-            <div class="field"><label>سعر الوحدة</label><input id="f-pur-price" type="number" value="${Number(firstLine.price || 0)}" /></div>
-          </div>
-        `,
-        `
-          <button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
-          <button type="button" class="btn btn-amber" onclick="savePurchase('${editId || ''}')">حفظ الفاتورة</button>
-        `
-      );
+    function openPurchaseModal(editId=null){
+      const p=editId?state.purchaseInvoices.find(x=>x.id===editId):null,nextNo='P-'+(2001+state.purchaseInvoices.length);
+      const supOpts=state.suppliers.map(x=>`<option value="${x.id}" ${p&&p.supplierId===x.id?'selected':''}>${esc(x.name)}</option>`).join('');
+      const accOpts=state.accounts.filter(a=>!['acc_cash','acc_bank','acc_cap','acc_rev_sales'].includes(a.id)).map(a=>`<option value="${a.id}" ${p&&p.targetAccountId===a.id?'selected':''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('');
+      const boxOpts=state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${a.id}" ${p&&p.payAccount===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
+      const lines=p?.lines?.length?p.lines:[{itemId:state.items[0]?.id||'',qty:1,price:state.items[0]?.wholesale||0,warehouseId:'wh_main',desc:''}];
+      openModal(p?'تعديل فاتورة شراء':'فاتورة شراء جديدة',`
+        <div class="form-2col invoice-head"><div class="field"><label>رقم الفاتورة</label><input id="f-pur-no" value="${esc(p?p.invNo:nextNo)}"></div><div class="field"><label>التاريخ</label><input id="f-pur-date" type="date" value="${esc(p?p.date:isoDate(0))}"></div><div class="field"><label>المورد</label><select id="f-pur-sup">${supOpts}</select></div><div class="field"><label>طريقة الدفع</label><select id="f-pur-type"><option value="آجل (ذمم)" ${!p||p.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option><option value="نقدي" ${p&&p.paymentType==='نقدي'?'selected':''}>نقدي</option></select></div><div class="field"><label>حساب الدفع</label><select id="f-pur-box">${boxOpts}</select></div><div class="field"><label>المدفوع الآن</label><input id="f-pur-paid" type="number" value="${p?Number(p.paidAmount||0):0}"></div><div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-pur-notes" value="${esc(p?p.notes:'')}"></div></div>
+        <div class="invoice-section-head"><strong>الأصناف والمستودعات المستلمة</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addPurchaseRow()">＋ إضافة صنف</button></div><div id="f-purchase-rows" class="invoice-lines">${lines.map(l=>purchaseRowHtml(l.itemId,l.qty,l.price,l.warehouseId||p?.warehouseId||'wh_main',l.desc)).join('')}</div><div id="f-purchase-total" class="invoice-total"></div>
+      `,`<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-amber" onclick="savePurchase('${editId||''}')">حفظ الفاتورة</button>`);refreshPurchaseRows();
     }
-
-    function savePurchase(editId) {
-      const qty = Number(document.getElementById('f-pur-qty').value || 0);
-      const price = Number(document.getElementById('f-pur-price').value || 0);
-      if (qty <= 0) return showToast('يرجى إدخال كمية صحيحة', true);
-
-      const total = qty * price;
-      const paymentType = document.getElementById('f-pur-type').value;
-      const paidAmount = paymentType === 'نقدي' ? total : Number(document.getElementById('f-pur-paid').value || 0);
-      const itemId = document.getElementById('f-pur-item').value;
-      const desc = document.getElementById('f-pur-desc').value.trim();
-
-      const obj = {
-        id: editId || ('pur_' + Date.now()),
-        warehouseId: document.getElementById('f-pur-wh').value,
-        invNo: document.getElementById('f-pur-no').value.trim() || 'P-999',
-        date: document.getElementById('f-pur-date').value || isoDate(0),
-        supplierId: document.getElementById('f-pur-sup').value,
-        targetAccountId: itemId ? 'acc_inv_raw' : document.getElementById('f-pur-acc').value,
-        paymentType,
-        payAccount: document.getElementById('f-pur-box').value,
-        paidAmount,
-        notes: document.getElementById('f-pur-notes').value.trim() || desc,
-        lines: [{ itemId, desc: desc || 'مشتريات', qty, price }]
-      };
-
-      if (editId) {
-        state.purchaseInvoices = state.purchaseInvoices.map(x => x.id === editId ? obj : x);
-        showToast('تم تعديل فاتورة الشراء وتحديث المستودع');
-      } else {
-        state.purchaseInvoices.push(obj);
-        showToast('تم حفظ فاتورة الشراء وإضافة الكمية للمستودع');
-      }
-      persistState();
-      closeModal();
-      renderApp();
+    function purchaseRowHtml(itemId='',qty=1,price=0,warehouseId='wh_main',desc=''){
+      const opts=`<option value="">مصروف / أصل غير مخزني</option>`+state.items.map(i=>`<option value="${i.id}" ${i.id===itemId?'selected':''}>${esc(i.name)}</option>`).join(''),wh=warehouseList().map(w=>`<option value="${esc(w.id)}" ${w.id===warehouseId?'selected':''}>${esc(w.name)}</option>`).join('');
+      return `<div class="invoice-line f-pur-row"><div class="field"><label>الصنف</label><select class="pur-i">${opts}</select></div><div class="field"><label>مستودع الاستلام</label><select class="pur-wh">${wh}</select></div><div class="field"><label>الكمية</label><input class="pur-q" type="number" min="0.001" step="0.1" value="${Number(qty||0)}" oninput="refreshPurchaseRows()"></div><div class="field"><label>سعر الوحدة</label><input class="pur-p" type="number" min="0" value="${Number(price||0)}" oninput="refreshPurchaseRows()"></div><button type="button" class="line-remove" onclick="this.closest('.f-pur-row').remove();refreshPurchaseRows()">×</button><input class="pur-desc" type="hidden" value="${esc(desc||'')}"></div>`;
+    }
+    function addPurchaseRow(){const root=document.getElementById('f-purchase-rows');if(root)root.insertAdjacentHTML('beforeend',purchaseRowHtml(state.items[0]?.id||'',1,state.items[0]?.wholesale||0,'wh_main'));}
+    function refreshPurchaseRows(){const root=document.getElementById('f-purchase-rows');if(!root)return;let total=0;root.querySelectorAll('.f-pur-row').forEach(r=>total+=Number(r.querySelector('.pur-q').value||0)*Number(r.querySelector('.pur-p').value||0));const el=document.getElementById('f-purchase-total');if(el)el.textContent='إجمالي الفاتورة: '+fmtNum(total)+' '+(state.settings.currency||'ل.س');}
+    function savePurchase(editId){const rows=Array.from(document.querySelectorAll('.f-pur-row')),lines=[];rows.forEach(r=>{const itemId=r.querySelector('.pur-i').value,qty=Number(r.querySelector('.pur-q').value||0),price=Number(r.querySelector('.pur-p').value||0),warehouseId=r.querySelector('.pur-wh').value,desc=r.querySelector('.pur-desc').value;if(qty>0)lines.push({itemId,qty,price,warehouseId,desc});});if(!lines.length)return showToast('أدخل صنفاً أو بند شراء صحيحاً',true);
+      const hasStock=lines.some(l=>l.itemId),hasNonStock=lines.some(l=>!l.itemId);if(hasStock&&hasNonStock)return showToast('افصل المواد المخزنية عن المصاريف والأصول في فاتورتين',true);
+      const total=lines.reduce((n,l)=>n+l.qty*l.price,0),paymentType=document.getElementById('f-pur-type').value,obj={id:editId||('pur_'+Date.now()),warehouseId:lines[0].warehouseId||'wh_main',invNo:document.getElementById('f-pur-no').value.trim()||'P-999',date:document.getElementById('f-pur-date').value||isoDate(0),supplierId:document.getElementById('f-pur-sup').value,targetAccountId:hasStock?'acc_inv_raw':document.getElementById('f-pur-acc')?.value||'acc_inv_raw',paymentType,payAccount:document.getElementById('f-pur-box').value,paidAmount:paymentType==='نقدي'?total:Number(document.getElementById('f-pur-paid').value||0),notes:document.getElementById('f-pur-notes').value.trim(),lines};
+      if(editId)state.purchaseInvoices=state.purchaseInvoices.map(x=>x.id===editId?obj:x);else state.purchaseInvoices.push(obj);persistState();closeModal();renderApp();showToast('تم حفظ فاتورة الشراء وتحديث أرصدة المستودعات');
     }
 
     function deletePurchase(id) {
