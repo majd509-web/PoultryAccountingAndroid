@@ -34,3 +34,17 @@ A separate Android module exists at `easternapp/` with application ID `com.easte
 The first PostgreSQL schema draft is at `database/schema.sql`. It defines currencies and dated rates, hierarchical accounts, counterparties, warehouses, items, shipments, shipment landed costs and allocations, cash accounts, advances, double-entry journal tables, inventory movements, transport trips, users/roles/permissions, and audit log.
 
 The schema is a design baseline, not a production migration. Before production, it requires review, database constraints/triggers for balanced posting and immutability, secure authentication, tenant/company scoping, row-level authorization, and end-to-end accounting tests.
+
+## Progress update — accounting foundation
+
+Two additive database scripts have been added after the initial schema draft:
+
+- `database/migrations/002_operational_documents_and_posting.sql`: purchase and sales documents, advance settlements, multi-currency cash transfers, general expense documents, inter-warehouse transfers, backup-run metadata, deferred journal balancing validation, protection of posted journal entries, and a parent-account hierarchy guard.
+- `database/seeds/chart_of_accounts_template.sql`: an Arabic, multi-level starter chart for assets, liabilities, equity, revenues, cost of goods sold, expenses, company cashboxes, clearing-agent advances, carrier advances, warehouse inventory, and landed-cost categories.
+
+Important accounting boundaries:
+- The chart is a company-specific starter template, not a claim to reproduce the proprietary chart of a particular Amine or Bazaar version.
+- Landed cost must be allocated only to the shipment items that benefit from it. Costs not borne by the company must not be included in company inventory cost.
+- An advance is a balance-sheet receivable until supported costs are settled; it is not expensed merely because cash was handed over.
+- The vessel-sale route and warehouse-sale route are distinct. Inland delivery cost is included only when the company bears it and the accounting policy classifies it as inventory/sale cost.
+- The database scripts have been committed but have NOT yet been applied to a live PostgreSQL server or validated by executing a full accounting integration test. Do not treat them as production-ready.
