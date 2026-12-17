@@ -17,7 +17,9 @@ try{
  if(Number(vessel.q)!==8 || Number(vessel.v)!==6880)throw new Error("Vessel stock valuation mismatch: "+JSON.stringify(vessel));
  const {rows:[balance]}=await pool.query("SELECT round(sum(debit_usd),2) AS d,round(sum(credit_usd),2) AS c FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id WHERE je.status='POSTED'");
  if(Number(balance.d)!==Number(balance.c))throw new Error("Trial balance does not balance: "+JSON.stringify(balance));
+ const {rows:[vouchers]}=await pool.query("SELECT count(*)::int AS n FROM cash_vouchers WHERE voucher_no IN ('DEMO-CV-REC-001','DEMO-CV-PAY-001') AND journal_entry_id IS NOT NULL");
+ if(vouchers.n!==2)throw new Error("Demo receipt/payment vouchers are missing or unlinked");
  const {rows:[cash]}=await pool.query("SELECT count(*)::int AS n FROM cash_transfers WHERE transfer_no='DEMO-CASH-001' AND journal_entry_id IS NOT NULL");
  if(cash.n!==1)throw new Error("Cash transfer is not linked to its journal");
- console.log("PASS: demo import, landed cost, vessel sale, warehouse sale, stock transfer, packaging, expense, advance, FX transfer and balanced GL");
+ console.log("PASS: demo import, landed cost, vessel sale, warehouse sale, stock transfer, packaging, expense, advance, FX transfer, receipt/payment vouchers and balanced GL");
 }finally{await pool.end();}
