@@ -8,7 +8,7 @@ info:
     in one PostgreSQL transaction. The deployed Android API uses PostgreSQL and server-side JWT permission checks.
 servers:
   - url: https://qsoiiiuoubxhmgiehykv.supabase.co/functions/v1/eastern-api/v1
-    description: Placeholder only; replace after infrastructure deployment.
+    description: Production Supabase Edge Function; custom API JWT is validated inside the function.
 security:
   - bearerAuth: []
 tags:
