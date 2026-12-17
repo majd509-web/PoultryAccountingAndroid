@@ -78,8 +78,7 @@ BEGIN
     'expense_documents',(SELECT count(*) FROM expense_documents),
     'journal_entries',(SELECT count(*) FROM journal_entries),
     'journal_lines',(SELECT count(*) FROM journal_lines),
-    'stock_alert_events',(SELECT count(*) FROM stock_alert_events),
-    'sales_margin_alerts',(SELECT count(*) FROM sales_margin_alerts)
+    'stock_alert_events',(SELECT count(*) FROM stock_alert_events)
   ) INTO v_counts;
 
   -- TRUNCATE is atomic in PostgreSQL and bypasses row-level immutability triggers
