@@ -37,7 +37,7 @@ WHERE unit_family IS NULL;
 
 ALTER TABLE items
   ALTER COLUMN base_unit_code SET NOT NULL,
-  ALTER COLUMN base_unit_code SET DEFAULT 'KG',
+  ALTER COLUMN base_unit_code SET DEFAULT 'TONNE',
   ALTER COLUMN unit_family SET NOT NULL,
   ALTER COLUMN unit_family SET DEFAULT 'MASS';
 
