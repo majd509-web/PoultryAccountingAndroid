@@ -115,7 +115,7 @@ document.getElementById('packaging-form')?.addEventListener('submit',async e=>{
   party_id:row.querySelector('[data-cost-party]').value||null
  })).filter(x=>x.amount_currency>0);
  if(b.costs.some(x=>!x.offset_account_id)){alert('حدد الحساب المقابل لكل مصروف له قيمة.');return;}
- try{await easternApiRequest('/v1/packaging',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();document.getElementById('packaging-cost-lines').innerHTML='';await loadPackagingSetup();alert('تم ترحيل سند التغليف وتحديث الجرد والتكلفة.');}catch(err){alert(err.message);}
+ try{await easternApiRequest('/v1/packaging',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadPackagingSetup();alert('تم ترحيل سند التغليف وتحديث الجرد والتكلفة.');}catch(err){alert(err.message);}
 });
 document.getElementById('cash-voucher-form')?.addEventListener('submit',async e=>{
  e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const amount=Number(b.amount_currency);
