@@ -62,3 +62,47 @@ Example: Item A has 100 KG in Warehouse 1 and a minimum threshold of 20 KG.
 - Concurrent stock issues for the same item and warehouse must serialize under the stock lock.
 - Alert events must not duplicate for the same rule and movement.
 - A failed sale posting must roll back its journal, stock movement, warning and document status together.
+
+
+## 9. Bulk and packaged stock presentations
+
+- Every new item receives one default BULK presentation named "دوكما".
+- Create one or more PACKAGED presentations for the same item, each with a unique item-scoped code and a positive package weight (for example 25 KG or 50 KG).
+- Packaged presentations must not create a second item master record or merge their quantity with bulk.
+- For a source balance of 100 TONNE BULK, post a packaging operation for 50 TONNE:
+  - Source warehouse BULK balance decreases to 50 TONNE.
+  - Destination warehouse PACKAGED balance increases to 50 TONNE.
+  - The two balances remain separate even when source and destination warehouses are the same.
+- The operation must reject an inactive or unrelated presentation, an insufficient source quantity, duplicate operation number, zero/negative quantity, and invalid destination warehouse.
+- The packaging cost lines must retain description, type, currency, exchange rate, amount and offset account. When the company pays a cost, the offset is the selected cash/bank GL account; when unpaid, it may be a payable account with the related party.
+- Example: 50 TONNE bulk at 1,000 USD/TONNE, plus 100 USD packaging cost, creates 50 TONNE packaged stock with carrying value 50,100 USD and weighted average cost 1,002 USD/TONNE. Total inventory value increases only by the additional capitalizable cost.
+- If the destination differs from the source, the operation must atomically issue bulk at its weighted average cost and receive packaged stock at source carrying value plus additional capitalized costs.
+- Transfer 10 TONNE of the packaged presentation to a third warehouse; it must retain the packaged presentation and its exact carrying value.
+- A warehouse sale line must select the stock presentation and calculate COGS from that presentation's moving weighted average, not from the bulk variant.
+- Stock count, stock valuation, and warehouse views must display item + presentation + warehouse, including zero-stock active variants.
+
+## 10. Cash receipt and payment vouchers
+
+- A receipt debits the selected cash/bank account and credits the selected offset account(s).
+- A payment debits the selected offset account(s) and credits the selected cash/bank account.
+- The voucher may include a supplier, customer, clearing agent, carrier, employee or another party where relevant.
+- The selected cash account currency must match the voucher currency.
+- USD equivalent is calculated using the saved exchange rate; historical voucher values must not change when the current rate changes.
+- The header total must equal the sum of detail lines in both transaction currency and USD.
+- The journal must balance exactly in USD and the voucher, journal and audit record must commit atomically.
+- An invalid account, currency mismatch, missing amount, duplicate voucher number or unbalanced journal must roll back the complete operation.
+
+## 11. Customs declaration and shipment search
+
+- Create a shipment with customs declaration number and declared quantity in TONNE.
+- Search must find the shipment by shipment number, display name, customs declaration number, or declared quantity text.
+- The declared quantity is metadata for shipment search and control; it must not silently post inventory or replace actual received quantities.
+- Shipment names and declaration numbers remain searchable after the shipment is closed.
+
+## 12. API-only access security
+
+- RLS must be enabled on every public business table, including runtime configuration and packaging/voucher tables.
+- Direct SELECT privileges for anon and authenticated must be false; the trusted server connection must retain the required privileges.
+- The JWT signing secret must not be readable by application users or embedded in Android assets.
+- Login must reject invalid credentials and inactive users; all protected endpoints must reject missing/expired tokens.
+- Permission checks must be enforced server-side for packaging, receipts, payments, stock transfers, sales, purchases and operational reset.
