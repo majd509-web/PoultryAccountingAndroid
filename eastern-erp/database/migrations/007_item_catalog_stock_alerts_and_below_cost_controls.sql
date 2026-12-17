@@ -350,4 +350,103 @@ LEFT JOIN LATERAL (
   LIMIT 1
 ) r ON true;
 
+
+-- A document cannot be marked POSTED by a direct table update. The posting
+-- functions must first create the posted journal and one exact stock movement
+-- for every sales line. This closes a critical bypass around the posting API.
+CREATE OR REPLACE FUNCTION eastern_validate_sales_posting_transition()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v_journal_status text;
+  v_journal_source text;
+  v_journal_source_id uuid;
+  v_line_count integer;
+  v_movement_count integer;
+  v_cost_sum numeric(20,2);
+BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NEW.status='POSTED' THEN
+      RAISE EXCEPTION 'Sales documents must be created as DRAFT and posted through the controlled posting function';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status='POSTED' AND OLD.status IS DISTINCT FROM 'POSTED' THEN
+    IF NEW.journal_entry_id IS NULL THEN
+      RAISE EXCEPTION 'A sales document cannot be posted without its journal entry';
+    END IF;
+
+    SELECT status,source_type,source_id
+      INTO v_journal_status,v_journal_source,v_journal_source_id
+    FROM journal_entries WHERE id=NEW.journal_entry_id;
+
+    IF v_journal_status IS DISTINCT FROM 'POSTED'
+       OR v_journal_source IS DISTINCT FROM 'SALES_DOCUMENT'
+       OR v_journal_source_id IS DISTINCT FROM NEW.id THEN
+      RAISE EXCEPTION 'Sales document journal entry is missing, unposted or linked to another source';
+    END IF;
+
+    SELECT count(*),COALESCE(sum(cost_of_goods_usd),0)
+      INTO v_line_count,v_cost_sum
+    FROM sales_lines WHERE document_id=NEW.id;
+    IF v_line_count=0 THEN RAISE EXCEPTION 'Cannot post a sales document without lines'; END IF;
+
+    IF NEW.sale_channel='WAREHOUSE' THEN
+      SELECT count(*) INTO v_movement_count
+      FROM inventory_movements im
+      JOIN sales_lines sl ON im.source_id=sl.id
+      WHERE sl.document_id=NEW.id AND im.source_type='SALE_LINE'
+        AND im.movement_type='SALE';
+      IF v_movement_count<>v_line_count OR EXISTS(
+        SELECT 1
+        FROM sales_lines sl
+        LEFT JOIN inventory_movements im
+          ON im.source_type='SALE_LINE' AND im.source_id=sl.id AND im.movement_type='SALE'
+        WHERE sl.document_id=NEW.id
+          AND (im.id IS NULL OR im.item_id<>sl.item_id OR im.warehouse_id<>NEW.warehouse_id
+            OR abs(im.quantity_out-sl.quantity)>0.0001
+            OR abs(im.total_cost_usd-sl.cost_of_goods_usd)>0.01)
+      ) THEN
+        RAISE EXCEPTION 'Warehouse sale lines do not reconcile to their stock issue movements';
+      END IF;
+    ELSE
+      SELECT count(*) INTO v_movement_count
+      FROM vessel_inventory_movements vm
+      JOIN sales_lines sl ON vm.source_id=sl.id
+      WHERE sl.document_id=NEW.id AND vm.source_type='VESSEL_SALE_LINE'
+        AND vm.movement_type='SALE';
+      IF v_movement_count<>v_line_count OR EXISTS(
+        SELECT 1
+        FROM sales_lines sl
+        LEFT JOIN vessel_inventory_movements vm
+          ON vm.source_type='VESSEL_SALE_LINE' AND vm.source_id=sl.id AND vm.movement_type='SALE'
+        WHERE sl.document_id=NEW.id
+          AND (vm.id IS NULL OR vm.item_id<>sl.item_id OR vm.shipment_item_id<>sl.shipment_item_id
+            OR abs(vm.quantity_out-sl.quantity)>0.0001
+            OR abs(vm.total_cost_usd-sl.cost_of_goods_usd)>0.01)
+      ) THEN
+        RAISE EXCEPTION 'Vessel sale lines do not reconcile to their vessel inventory issue movements';
+      END IF;
+    END IF;
+
+    IF round(v_cost_sum,2)<>round((
+      SELECT COALESCE(sum(debit_usd),0) FROM journal_lines
+      WHERE journal_entry_id=NEW.journal_entry_id
+        AND account_id IN (
+          SELECT cogs_account_id FROM items
+          WHERE id IN (SELECT item_id FROM sales_lines WHERE document_id=NEW.id)
+        )
+    ),2) THEN
+      RAISE EXCEPTION 'Sales-line COGS does not reconcile to the posted journal COGS';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS eastern_sales_posting_integrity_guard ON sales_documents;
+CREATE TRIGGER eastern_sales_posting_integrity_guard
+BEFORE INSERT OR UPDATE OF status ON sales_documents
+FOR EACH ROW EXECUTE FUNCTION eastern_validate_sales_posting_transition();
+
 COMMIT;
