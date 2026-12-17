@@ -20,6 +20,7 @@ tags:
   - name: Accounting
   - name: Reports
   - name: Backups
+  - name: Cash
 paths:
   /auth/login:
     post:
@@ -132,6 +133,9 @@ paths:
         - name: direction
           in: query
           schema: { type: string, enum: [IMPORT, EXPORT] }
+        - name: q
+          in: query
+          schema: { type: string, description: Search shipment number, display name, customs declaration or declared tonnage }
       responses:
         '200': { description: Paginated shipment headers and totals }
     post:
@@ -497,28 +501,6 @@ paths:
       responses:
         '202': { description: Restore request accepted after explicit privileged confirmation }
         '409': { description: Backup not verified or restore target not isolated }
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-  parameters:
-    Cursor:
-      name: cursor
-      in: query
-      schema: { type: string }
-    IdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: true
-      schema: { type: string, minLength: 16, maxLength: 128 }
-    ShipmentId:
-      name: shipmentId
-      in: path
-      required: true
-      schema: { type: string, format: uuid }
-
   /items/{itemId}/stock-variants:
     get:
       tags: [Inventory]
@@ -565,3 +547,26 @@ components:
       description: Posts a receipt or payment from one cash account against one or more offset accounts and optional counterparties.
       responses:
         '201': { description: Cash voucher and balanced journal posted }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 128 }
+    ShipmentId:
+      name: shipmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
