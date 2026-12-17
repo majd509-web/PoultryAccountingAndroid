@@ -81,7 +81,19 @@ jobs:
           const session = await login.json();
           const me = await fetch('http://127.0.0.1:8080/v1/me',{headers:{authorization:'Bearer '+session.access_token}});
           if (!me.ok) throw new Error('Authenticated /me failed');
-          const accounts = await fetch('http://127.0.0.1:8080/v1/accounts',{headers:{authorization:'Bearer '+session.access_token}});
+          const headers={authorization:'Bearer '+session.access_token};
+          const accounts = await fetch('http://127.0.0.1:8080/v1/accounts',{headers});
           if (!accounts.ok || !(await accounts.json()).data.length) throw new Error('Account tree endpoint failed');
-          console.log('PASS: PostgreSQL health, login, JWT authentication, account tree API');
+          const endpoints=[
+            '/v1/shipments?direction=IMPORT','/v1/shipments?direction=EXPORT',
+            '/v1/items','/v1/warehouses','/v1/stock/by-warehouse',
+            '/v1/purchases','/v1/sales','/v1/transport','/v1/cash-accounts',
+            '/v1/advances','/v1/expenses','/v1/backup-runs','/v1/journals',
+            '/v1/reports/trial-balance','/v1/dashboard/summary'
+          ];
+          for (const path of endpoints) {
+            const response=await fetch('http://127.0.0.1:8080'+path,{headers});
+            if(!response.ok) throw new Error('API endpoint failed '+path+': '+await response.text());
+          }
+          console.log('PASS: PostgreSQL health, JWT login, chart, shipments, items, warehouses, stock, purchases, sales, transport, cash, advances, expenses, backups, journals, reports and dashboard API');
           NODE
