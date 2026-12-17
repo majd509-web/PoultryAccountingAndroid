@@ -42,3 +42,24 @@
 - Sales totals, customer balances, supplier balances, shipment landed costs, and audit history match the source at the backup cutoff.
 - The restore process proves that the application can reconnect to the restored database.
 - A backup is not labelled RESTORE_TESTED until an isolated restore and validation suite actually succeeds.
+
+## Controlled transaction reset
+
+Migration 009 adds `eastern_reset_operational_data(actor, backup_run_id, confirmation, reason)`.
+
+- The function runs as SECURITY INVOKER and its execute privilege is revoked from PUBLIC. Deployment must grant EXECUTE only to the trusted API database role after the API's authorization design has been reviewed.
+- The caller must be an active user with the `RESET_OPERATIONAL_DATA` permission.
+- The caller must supply the exact confirmation phrase and a documented reason.
+- A completed encrypted backup with a storage object reference and a valid SHA-256 checksum is mandatory.
+- The reset uses one PostgreSQL TRUNCATE transaction without CASCADE. Any unlisted foreign-key dependency aborts the entire reset.
+- It clears operational documents, shipment transactions, stock movements, vessel movements, transport trips, advances, expenses, cash transfers, journal entries and related operational alerts.
+- It preserves master data (items, categories, units, accounts, counterparties, warehouses, cash-account definitions), users/roles/permissions, alert and pricing rules, backup history, and audit history.
+- A new immutable audit event records the actor, reason, backup ID and deleted-row counts.
+
+The API must require recent administrator re-authentication, idempotency protection and a fresh verified backup before invoking the database function. It must not expose direct database credentials to Android clients.
+
+## Current implementation boundary
+
+Migration 009 and the API contract are repository artifacts only. The PostgreSQL server, backup runner, object storage, KMS encryption, authenticated API and restore environment are not deployed. The reset button therefore reports that no action was performed while the server bridge is absent. Backup and restore controls likewise remain visibly non-operational until the real infrastructure is connected.
+
+Acceptance scenarios are in `tests/controlled_reset_backup_restore_acceptance.md`.
