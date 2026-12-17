@@ -26,3 +26,11 @@
 
 ## معيار القبول
 لا تُعتبر أي وظيفة مكتملة حتى تنجح اختبارات محاسبية من الشراء والمصاريف والسلف والتوزيع والنقل والاستلام والبيع والتحصيل وإعداد التقارير، مع مطابقة القيود والأرصدة يدوياً.
+
+## Android shell
+A separate Android module exists at `easternapp/` with application ID `com.eastern.trading`. It loads the Arabic prototype from local assets. This is a UI shell only; it is not yet a production accounting client and currently has no authenticated API connection.
+
+## Database draft
+The first PostgreSQL schema draft is at `database/schema.sql`. It defines currencies and dated rates, hierarchical accounts, counterparties, warehouses, items, shipments, shipment landed costs and allocations, cash accounts, advances, double-entry journal tables, inventory movements, transport trips, users/roles/permissions, and audit log.
+
+The schema is a design baseline, not a production migration. Before production, it requires review, database constraints/triggers for balanced posting and immutability, secure authentication, tenant/company scoping, row-level authorization, and end-to-end accounting tests.
