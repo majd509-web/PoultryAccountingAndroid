@@ -127,6 +127,17 @@ jobs:
         with:
           name: EasternTrading-Android-apk
           path: eastern-apk
+      - name: Validate embedded Android JavaScript
+        run: |
+          python3 - <<'PY'
+          import re
+          source=open('eastern-erp/prototype/index.html',encoding='utf-8').read()
+          scripts=re.findall(r'<script[^>]*>(.*?)</script>',source,re.S|re.I)
+          assert scripts, 'No inline scripts found'
+          open('/tmp/eastern-ui.js','w',encoding='utf-8').write('\n'.join(scripts))
+          print('Extracted',len(scripts),'script blocks')
+          PY
+          node --check /tmp/eastern-ui.js
       - name: Capture live Android screens against PostgreSQL demo data
         uses: reactivecircus/android-emulator-runner@v2
         env:
