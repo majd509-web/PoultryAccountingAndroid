@@ -127,6 +127,27 @@ app.post("/v1/shipments",{preHandler:[requireAuth,requirePermission("SHIPMENT_CR
   await pool.query("INSERT INTO audit_log(user_id,action,entity_type,entity_id,after_data) VALUES($1,'CREATE','SHIPMENT',$2,$3)",[request.user.sub,rows[0].id,JSON.stringify({shipment_no:b.shipment_no})]);
   return reply.code(201).send(rows[0]);
 });
+app.post("/v1/purchases",{preHandler:[requireAuth,requirePermission("PURCHASE_CREATE")]},async(request,reply)=>{
+  const b=request.body||{};
+  if(!b.document_no||!b.document_date||!b.supplier_id||!b.warehouse_id||!b.currency_code||!b.exchange_rate||!Array.isArray(b.lines)||!b.lines.length)
+    return reply.code(400).send({error:"VALIDATION",message:"بيانات فاتورة الشراء والمستودع وبنود المواد مطلوبة"});
+  const result=await inTransaction(async client=>{
+    const {rows}=await client.query(`
+      INSERT INTO purchase_documents(document_no,document_date,supplier_id,shipment_id,warehouse_id,currency_code,exchange_rate,status,subtotal_currency,subtotal_usd,created_by,notes)
+      VALUES($1,$2,$3,NULL,$4,$5,$6,'DRAFT',$7,$8,$9,$10) RETURNING *
+    `,[b.document_no,b.document_date,b.supplier_id,b.warehouse_id,b.currency_code,b.exchange_rate,b.subtotal_currency,b.subtotal_usd,request.user.sub,b.notes||null]);
+    const doc=rows[0];
+    for(const line of b.lines){
+      await client.query(`
+        INSERT INTO purchase_lines(document_id,item_id,quantity,entered_quantity,entered_unit_code,unit_price_currency,line_total_currency,line_total_usd)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+      `,[doc.id,line.item_id,line.quantity,line.entered_quantity,line.entered_unit_code,line.unit_price_currency,line.line_total_currency,line.line_total_usd]);
+    }
+    await audit(request,client,"CREATE","PURCHASE",doc.id,{document_no:b.document_no,lines:b.lines.length});
+    return doc;
+  });
+  return reply.code(201).send(result);
+});
 app.get("/v1/purchases",{preHandler:requireAuth},async request=>{
   const {rows}=await pool.query(`
     SELECT d.*,p.name_ar AS supplier_name,w.name_ar AS warehouse_name
@@ -135,6 +156,29 @@ app.get("/v1/purchases",{preHandler:requireAuth},async request=>{
     ORDER BY d.document_date DESC,d.created_at DESC LIMIT 500
   `);
   return {data:rows};
+});
+app.post("/v1/sales",{preHandler:[requireAuth,requirePermission("SALES_CREATE")]},async(request,reply)=>{
+  const b=request.body||{};
+  if(!b.document_no||!b.document_date||!b.customer_id||!b.sale_channel||!b.currency_code||!b.exchange_rate||!Array.isArray(b.lines)||!b.lines.length)
+    return reply.code(400).send({error:"VALIDATION",message:"بيانات فاتورة البيع وبنود المواد مطلوبة"});
+  if(b.sale_channel==="WAREHOUSE"&&!b.warehouse_id) return reply.code(400).send({error:"VALIDATION",message:"حدد مستودع الصرف"});
+  if(b.sale_channel==="VESSEL"&&!b.shipment_id) return reply.code(400).send({error:"VALIDATION",message:"حدد الشحنة التي ستباع من ظهرها"});
+  const result=await inTransaction(async client=>{
+    const {rows}=await client.query(`
+      INSERT INTO sales_documents(document_no,document_date,customer_id,shipment_id,sale_channel,warehouse_id,currency_code,exchange_rate,status,subtotal_currency,subtotal_usd,created_by,notes)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,'DRAFT',$9,$10,$11,$12) RETURNING *
+    `,[b.document_no,b.document_date,b.customer_id,b.shipment_id||null,b.sale_channel,b.warehouse_id||null,b.currency_code,b.exchange_rate,b.subtotal_currency,b.subtotal_usd,request.user.sub,b.notes||null]);
+    const doc=rows[0];
+    for(const line of b.lines){
+      await client.query(`
+        INSERT INTO sales_lines(document_id,item_id,shipment_item_id,quantity,entered_quantity,entered_unit_code,unit_price_currency,line_total_currency,line_total_usd,cost_of_goods_usd)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0)
+      `,[doc.id,line.item_id,line.shipment_item_id||null,line.quantity,line.entered_quantity,line.entered_unit_code,line.unit_price_currency,line.line_total_currency,line.line_total_usd]);
+    }
+    await audit(request,client,"CREATE","SALE",doc.id,{document_no:b.document_no,lines:b.lines.length});
+    return doc;
+  });
+  return reply.code(201).send(result);
 });
 app.get("/v1/sales",{preHandler:requireAuth},async request=>{
   const {rows}=await pool.query(`
@@ -225,6 +269,10 @@ app.get("/v1/reports/trial-balance",{preHandler:requireAuth},async request=>{
   return {data:rows};
 });
 
+app.post("/v1/purchases/:id/post",{preHandler:[requireAuth,requirePermission("PURCHASE_POST")]},async(request,reply)=>{
+  const {rows}=await pool.query("SELECT eastern_post_purchase_document($1,$2) AS journal_entry_id",[request.params.id,request.user.sub]);
+  return reply.send({status:"POSTED",journal_entry_id:rows[0].journal_entry_id});
+});
 app.post("/v1/sales/:id/post",{preHandler:[requireAuth,requirePermission("SALES_POST")]},async(request,reply)=>{
   const {rows}=await pool.query("SELECT eastern_post_warehouse_sale($1,$2) AS journal_entry_id",[request.params.id,request.user.sub]);
   return reply.send({status:"POSTED",journal_entry_id:rows[0].journal_entry_id});
