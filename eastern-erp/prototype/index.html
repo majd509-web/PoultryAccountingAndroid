@@ -117,10 +117,19 @@ document.getElementById('packaging-form')?.addEventListener('submit',async e=>{
  if(b.costs.some(x=>!x.offset_account_id)){alert('حدد الحساب المقابل لكل مصروف له قيمة.');return;}
  try{await easternApiRequest('/v1/packaging',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadPackagingSetup();alert('تم ترحيل سند التغليف وتحديث الجرد والتكلفة.');}catch(err){alert(err.message);}
 });
+document.getElementById('add-voucher-line')?.addEventListener('click',async()=>{
+ const row=document.createElement('div');row.className='cash-voucher-line';
+ row.innerHTML='<select data-voucher-account required><option value="">الحساب المقابل</option></select><select data-voucher-party><option value="">الطرف (اختياري)</option></select><input data-voucher-amount type="number" min="0.01" step="0.01" required placeholder="المبلغ"><input data-voucher-description placeholder="بيان الحركة"><button type="button" class="btn danger remove-voucher-line">حذف</button>';
+ document.getElementById('cash-voucher-lines').appendChild(row);
+ try{const pair=await Promise.all([easternApiRequest('/v1/accounts'),easternApiRequest('/v1/counterparties')]);row.querySelector('[data-voucher-account]').innerHTML='<option value="">الحساب المقابل</option>'+pair[0].data.filter(x=>x.is_postable).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.code+' - '+x.name_ar)+'</option>').join('');row.querySelector('[data-voucher-party]').innerHTML='<option value="">الطرف (اختياري)</option>'+pair[1].data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name_ar)+'</option>').join('');}catch(err){alert(err.message);}
+});
+document.getElementById('cash-voucher-lines')?.addEventListener('click',e=>{
+ if(e.target.classList.contains('remove-voucher-line')){const rows=document.querySelectorAll('.cash-voucher-line');if(rows.length>1)e.target.closest('.cash-voucher-line').remove();}
+});
 document.getElementById('cash-voucher-form')?.addEventListener('submit',async e=>{
- e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const amount=Number(b.amount_currency);
- b.exchange_rate=Number(b.exchange_rate);b.lines=[{account_id:b.account_id,party_id:b.party_id||null,amount_currency:amount,description:b.description}];
- delete b.account_id;delete b.amount_currency;
+ e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());b.exchange_rate=Number(b.exchange_rate);
+ b.lines=[...document.querySelectorAll('.cash-voucher-line')].map(row=>({account_id:row.querySelector('[data-voucher-account]').value,party_id:row.querySelector('[data-voucher-party]').value||null,amount_currency:Number(row.querySelector('[data-voucher-amount]').value||0),description:row.querySelector('[data-voucher-description]').value||b.description||'حركة سند نقدي'}));
+ if(b.lines.some(x=>!x.account_id||x.amount_currency<=0)){alert('أدخل الحساب والمبلغ الصحيح لكل سطر.');return;}
  try{await easternApiRequest('/v1/cash-vouchers',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadApiPage('cash');alert('تم ترحيل السند والقيد المحاسبي.');}catch(err){alert(err.message);}
 });
 
@@ -215,8 +224,8 @@ async function loadApiPage(id){
   rowsInto('cash-table-body',pair[0].data,x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name_ar)+'</td><td>'+esc(x.channel)+'</td><td>'+esc(x.currency_code)+'</td><td>'+Number(x.balance_usd||0).toFixed(2)+'</td></tr>',5);
   rowsInto('cash-vouchers-body',pair[1].data,x=>'<tr><td>'+esc(x.voucher_no)+'</td><td>'+(x.voucher_type==='RECEIPT'?'قبض':'دفع')+'</td><td>'+esc(x.voucher_date)+'</td><td>'+esc(x.cash_account_name)+'</td><td>'+esc(x.party_name||'-')+'</td><td>'+Number(x.total_amount_currency||0).toFixed(2)+'</td><td>'+esc(x.currency_code)+'</td><td>'+esc(x.status)+'</td></tr>',8);
   await fillSimpleSelect('voucher-cash-account',pair[0].data,'اختر الصندوق / البنك',x=>x.name_ar+' ('+x.currency_code+')');
-  await fillSimpleSelect('voucher-party',pair[2].data,'الطرف (اختياري)',x=>x.name_ar);
-  await fillSimpleSelect('voucher-offset-account',pair[3].data.filter(x=>x.is_postable),'الحساب المقابل',x=>x.code+' - '+x.name_ar);
+  document.querySelectorAll('[data-voucher-party]').forEach(el=>{el.innerHTML='<option value="">الطرف (اختياري)</option>'+pair[2].data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name_ar)+'</option>').join('');});
+  document.querySelectorAll('[data-voucher-account]').forEach(el=>{el.innerHTML='<option value="">الحساب المقابل</option>'+pair[3].data.filter(x=>x.is_postable).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.code+' - '+x.name_ar)+'</option>').join('');});
  }
  if(id==='packaging')await loadPackagingSetup();
  if(id==='reports'){
