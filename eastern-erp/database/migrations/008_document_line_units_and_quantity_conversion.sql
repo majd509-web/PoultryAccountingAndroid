@@ -113,16 +113,43 @@ BEGIN
     NEW.default_sales_unit_code:=NEW.base_unit_code;
   END IF;
 
-  IF NOT EXISTS(SELECT 1 FROM item_unit_conversions
-    WHERE item_id=NEW.id AND unit_code=NEW.default_purchase_unit_code) THEN
+  IF NEW.default_purchase_unit_code<>NEW.base_unit_code
+     AND NOT EXISTS(SELECT 1 FROM item_unit_conversions
+       WHERE item_id=NEW.id AND unit_code=NEW.default_purchase_unit_code) THEN
     RAISE EXCEPTION 'Default purchase unit is not enabled for item %',NEW.id;
   END IF;
-  IF NOT EXISTS(SELECT 1 FROM item_unit_conversions
-    WHERE item_id=NEW.id AND unit_code=NEW.default_sales_unit_code) THEN
+  IF NEW.default_sales_unit_code<>NEW.base_unit_code
+     AND NOT EXISTS(SELECT 1 FROM item_unit_conversions
+       WHERE item_id=NEW.id AND unit_code=NEW.default_sales_unit_code) THEN
     RAISE EXCEPTION 'Default sales unit is not enabled for item %',NEW.id;
   END IF;
   RETURN NEW;
 END $$;
+
+CREATE OR REPLACE FUNCTION eastern_seed_item_unit_conversions()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  INSERT INTO item_unit_conversions(item_id,unit_code,factor_to_base,is_default_entry_unit)
+  VALUES(NEW.id,NEW.base_unit_code,1,true)
+  ON CONFLICT(item_id,unit_code) DO NOTHING;
+
+  IF NEW.unit_family='MASS' THEN
+    INSERT INTO item_unit_conversions(item_id,unit_code,factor_to_base,is_default_entry_unit)
+    VALUES(
+      NEW.id,
+      CASE WHEN NEW.base_unit_code='KG' THEN 'TONNE' ELSE 'KG' END,
+      CASE WHEN NEW.base_unit_code='KG' THEN 1000 ELSE 0.001 END,
+      false
+    )
+    ON CONFLICT(item_id,unit_code) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END $;
+
+DROP TRIGGER IF EXISTS eastern_seed_item_units_after_insert ON items;
+CREATE TRIGGER eastern_seed_item_units_after_insert
+AFTER INSERT ON items
+FOR EACH ROW EXECUTE FUNCTION eastern_seed_item_unit_conversions();
 
 UPDATE items
 SET default_purchase_unit_code=COALESCE(default_purchase_unit_code,base_unit_code),
