@@ -135,11 +135,11 @@ SELECT
        WHEN i.unit_family='MASS' AND i.base_unit_code='KG'
        THEN SUM(im.quantity_in-im.quantity_out)/1000
        ELSE NULL END AS quantity_on_hand_tonne,
-  SUM(im.total_cost_usd) FILTER (WHERE im.quantity_in > 0)
-    - SUM(im.total_cost_usd) FILTER (WHERE im.quantity_out > 0) AS inventory_value_usd,
+  COALESCE(SUM(im.total_cost_usd) FILTER (WHERE im.quantity_in > 0),0)
+    - COALESCE(SUM(im.total_cost_usd) FILTER (WHERE im.quantity_out > 0),0) AS inventory_value_usd,
   CASE WHEN SUM(im.quantity_in-im.quantity_out) <> 0 THEN
-    (SUM(im.total_cost_usd) FILTER (WHERE im.quantity_in > 0)
-     - SUM(im.total_cost_usd) FILTER (WHERE im.quantity_out > 0))
+    (COALESCE(SUM(im.total_cost_usd) FILTER (WHERE im.quantity_in > 0),0)
+     - COALESCE(SUM(im.total_cost_usd) FILTER (WHERE im.quantity_out > 0),0))
     / SUM(im.quantity_in-im.quantity_out)
   ELSE 0 END AS average_cost_usd_per_base_unit
 FROM inventory_movements im
