@@ -7,6 +7,7 @@ const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.P
 const root=process.env.DATABASE_DIR || path.resolve(process.cwd(),"../database");
 try {
   await pool.query("SELECT 1");
+  await pool.query("DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF; END $;");
   await pool.query("CREATE TABLE IF NOT EXISTS eastern_schema_migrations(version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now(), sha256 text NOT NULL)");
   const schema=await fs.readFile(path.join(root,"schema.sql"),"utf8");
   const {rows:base}=await pool.query("SELECT version FROM eastern_schema_migrations WHERE version='001_schema'");
