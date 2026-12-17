@@ -1,7 +1,7 @@
 FROM node:22-alpine
 ENV NODE_ENV=production DATABASE_DIR=/app/database
 WORKDIR /app
-COPY package.json package-lock.json* ./
+COPY package.json ./
 RUN npm install --omit=dev
 COPY src ./src
 COPY scripts ./scripts

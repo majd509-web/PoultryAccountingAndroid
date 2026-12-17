@@ -11,7 +11,11 @@ const app = Fastify({ logger: true, bodyLimit: 1024 * 1024, trustProxy: true });
 app.decorate("pg", pool);
 await app.register(helmet, { contentSecurityPolicy: false });
 await app.register(cors, {
-  origin: (process.env.CORS_ORIGINS || "").split(",").filter(Boolean),
+  origin: (origin, callback) => {
+    const allowed = (process.env.CORS_ORIGINS || "").split(",").map(x=>x.trim()).filter(Boolean);
+    if (!origin || origin === "null" || allowed.includes(origin)) return callback(null, true);
+    return callback(new Error("Origin is not allowed by CORS"), false);
+  },
   credentials: true
 });
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET must be at least 32 characters");
@@ -129,9 +133,9 @@ app.get("/v1/reports/trial-balance",{preHandler:requireAuth},async request=>{
   const from=request.query?.from||"1900-01-01",to=request.query?.to||"2999-12-31";
   const {rows}=await pool.query(`
     SELECT a.id,a.code,a.name_ar,a.account_class,a.normal_side,
-      COALESCE(sum(jl.debit_usd),0)::numeric(20,2) debit_usd,
-      COALESCE(sum(jl.credit_usd),0)::numeric(20,2) credit_usd,
-      (COALESCE(sum(jl.debit_usd),0)-COALESCE(sum(jl.credit_usd),0))::numeric(20,2) balance_usd
+      COALESCE(sum(jl.debit_usd) FILTER (WHERE je.id IS NOT NULL),0)::numeric(20,2) debit_usd,
+      COALESCE(sum(jl.credit_usd) FILTER (WHERE je.id IS NOT NULL),0)::numeric(20,2) credit_usd,
+      (COALESCE(sum(jl.debit_usd) FILTER (WHERE je.id IS NOT NULL),0)-COALESCE(sum(jl.credit_usd) FILTER (WHERE je.id IS NOT NULL),0))::numeric(20,2) balance_usd
     FROM accounts a LEFT JOIN journal_lines jl ON jl.account_id=a.id
     LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.status='POSTED' AND je.entry_date BETWEEN $1 AND $2
     WHERE a.is_active=true GROUP BY a.id ORDER BY a.code
@@ -155,7 +159,7 @@ app.post("/v1/shipments/:id/allocate-costs",{preHandler:[requireAuth,requirePerm
 });
 app.post("/v1/inventory/transfers",{preHandler:[requireAuth,requirePermission("INVENTORY_TRANSFER")]},async(request,reply)=>{
   const b=request.body||{};
-  const {rows}=await pool.query("SELECT eastern_transfer_stock($1,$2,$3,$4,$5,$6,$7,$8,$9) AS transfer_id",[b.transfer_no,b.transfer_date,b.item_id,b.from_warehouse_id,b.to_warehouse_id,b.quantity,b.notes||null,b.movement_date||b.transfer_date,request.user.sub]);
+  const {rows}=await pool.query("SELECT eastern_transfer_stock($1,$2,$3,$4,$5,$6,$7,$8) AS transfer_id",[b.transfer_no,b.transfer_date,b.item_id,b.from_warehouse_id,b.to_warehouse_id,b.quantity,b.unit_code,b.notes||null]);
   return reply.code(201).send({transfer_id:rows[0].transfer_id});
 });
 app.post("/v1/admin/reset-operational-data",{preHandler:[requireAuth,requirePermission("RESET_OPERATIONAL_DATA")]},async(request,reply)=>{
