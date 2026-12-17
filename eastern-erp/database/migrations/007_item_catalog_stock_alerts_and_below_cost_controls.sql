@@ -187,6 +187,7 @@ DECLARE
   v_doc sales_documents%ROWTYPE;
   v_line sales_lines%ROWTYPE;
   v_available numeric(24,4);
+  v_reserved numeric(24,4);
   v_stock_value numeric(24,2);
   v_avg numeric(24,8);
   v_cost numeric(20,2);
@@ -212,6 +213,19 @@ BEGIN
     END IF;
 
     v_avg:=CASE WHEN v_available>0 THEN v_stock_value/v_available ELSE 0 END;
+
+    -- Earlier lines in the same draft reserve quantity in the same stock pool.
+    IF v_doc.sale_channel='WAREHOUSE' THEN
+      SELECT COALESCE(sum(prev.quantity),0) INTO v_reserved
+      FROM sales_lines prev
+      WHERE prev.document_id=v_doc.id AND prev.item_id=v_line.item_id AND prev.id<v_line.id;
+    ELSE
+      SELECT COALESCE(sum(prev.quantity),0) INTO v_reserved
+      FROM sales_lines prev
+      WHERE prev.document_id=v_doc.id AND prev.item_id=v_line.item_id
+        AND prev.shipment_item_id=v_line.shipment_item_id AND prev.id<v_line.id;
+    END IF;
+    v_available:=greatest(v_available-v_reserved,0);
     v_cost:=round(v_line.quantity*v_avg,2);
 
     RETURN QUERY
