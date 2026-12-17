@@ -141,7 +141,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION eastern_seed_item_unit_conversions()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO item_unit_conversions(item_id,unit_code,factor_to_base,is_default_entry_unit)
   VALUES(NEW.id,NEW.base_unit_code,1,true)
@@ -158,7 +158,7 @@ BEGIN
     ON CONFLICT(item_id,unit_code) DO NOTHING;
   END IF;
   RETURN NEW;
-END $;
+END $$;
 
 DROP TRIGGER IF EXISTS eastern_seed_item_units_after_insert ON items;
 CREATE TRIGGER eastern_seed_item_units_after_insert
