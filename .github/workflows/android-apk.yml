@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, eastern-trading-erp ]
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,10 @@ jobs:
         run: |
           APK="adminapp/build/outputs/apk/debug/adminapp-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+      - name: Verify Eastern ERP APK signature
+        run: |
+          APK="easternapp/build/outputs/apk/debug/easternapp-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
       - name: Upload accounting APK
         uses: actions/upload-artifact@v4
         with:
@@ -57,4 +61,11 @@ jobs:
         with:
           name: PoultryLicenseAdmin-debug-apk
           path: adminapp/build/outputs/apk/debug/adminapp-debug.apk
+          if-no-files-found: error
+
+      - name: Upload Eastern ERP APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasternTrading-Android-apk
+          path: easternapp/build/outputs/apk/debug/easternapp-debug.apk
           if-no-files-found: error
