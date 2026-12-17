@@ -120,3 +120,17 @@ The SQL functions are database-side posting primitives, not yet exposed through 
 - See `operations/backup_and_restore_design.md` and `tests/controlled_reset_backup_restore_acceptance.md`.
 
 **Important:** this repository contains the Android UI shell, SQL migration definitions and API contract. It does not yet contain a deployed production PostgreSQL service or a working backup/restore service.
+
+## PostgreSQL API and demo validation
+
+- `server/` contains the Node.js 22 + Fastify API, PostgreSQL connection pool, JWT login, permission checks, migration runner and admin bootstrap.
+- `docker-compose.yml` provides a local PostgreSQL 16 + API environment for development.
+- Migrations are applied in numeric order from the base schema through migration 012, including the landed-cost allocation functions and shipment profitability views.
+- `scripts/seed-demo.js` creates an isolated training dataset for automated testing only: import, landed cost, vessel receipt/sale, warehouse purchase/receipt/sale, transfer, transport, advance, expense and multi-currency cash transfer.
+- `scripts/verify-demo.js` checks warehouse and vessel stock valuation and posted journal balance.
+- The PostgreSQL CI workflow runs the migrations and API authentication tests against an ephemeral PostgreSQL 16 service. It does not create a persistent company database.
+- The Android screenshot workflow launches the APK in an emulator, connects to the isolated API, logs in with a CI-only user and captures real screen images populated from the training database. Those images are clearly training data, not company records.
+
+## Accounting design note — vessel inventory
+
+Migration 011 adds a dedicated vessel inventory control account to each item, defaulting to chart account 11302. Warehouse inventory remains in account 11301. Vessel-sale posting credits the vessel control account, not the warehouse account.
