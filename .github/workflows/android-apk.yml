@@ -139,7 +139,7 @@ jobs:
           script: |
             mkdir -p eastern-ui-screenshots
             adb install -r eastern-apk/easternapp-debug.apk
-            for page in home imports items exports transport warehouses accounts cash reports backup settings; do
+            for page in home imports packaging items exports transport warehouses accounts cash reports backup settings; do
               adb shell am force-stop com.eastern.trading
               adb shell am start -n com.eastern.trading/.MainActivity --es capture_page "$page" --es api_url "http://10.0.2.2:8080/v1" --es api_username "ciadmin" --es api_password "CI-Only-Password-12345"
               sleep 5
