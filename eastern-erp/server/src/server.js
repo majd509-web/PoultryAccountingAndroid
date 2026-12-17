@@ -1,0 +1,171 @@
+import "dotenv/config";
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import jwt from "@fastify/jwt";
+import bcrypt from "bcryptjs";
+import { pool, inTransaction } from "./db.js";
+import { requireAuth, requirePermission, audit } from "./security.js";
+
+const app = Fastify({ logger: true, bodyLimit: 1024 * 1024, trustProxy: true });
+app.decorate("pg", pool);
+await app.register(helmet, { contentSecurityPolicy: false });
+await app.register(cors, {
+  origin: (process.env.CORS_ORIGINS || "").split(",").filter(Boolean),
+  credentials: true
+});
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET must be at least 32 characters");
+await app.register(jwt, { secret: process.env.JWT_SECRET, sign: { expiresIn: "20m" } });
+
+app.setErrorHandler((error, request, reply) => {
+  request.log.error(error);
+  if (error.code === "23505") return reply.code(409).send({error:"DUPLICATE",message:"يوجد سجل بنفس الرقم أو الرمز"});
+  if (error.code === "23503" || error.code === "23514" || error.code === "P0001")
+    return reply.code(422).send({error:"VALIDATION",message:error.message});
+  return reply.code(error.statusCode || 500).send({error:"SERVER_ERROR",message:error.statusCode && error.statusCode<500 ? error.message : "حدث خطأ داخلي"});
+});
+
+app.get("/health", async () => {
+  const { rows } = await pool.query("SELECT current_database() AS database, current_setting('server_version') AS postgres_version, now() AS server_time");
+  return {status:"ok",service:"eastern-trading-erp-api",database:"connected",...rows[0]};
+});
+
+app.post("/v1/auth/login", async (request, reply) => {
+  const { username, password, device_id } = request.body || {};
+  if (!username || !password || !device_id) return reply.code(400).send({error:"VALIDATION",message:"اسم المستخدم وكلمة المرور ومعرف الجهاز مطلوبة"});
+  const { rows } = await pool.query("SELECT id,username,display_name_ar,password_hash,is_active FROM users WHERE username=$1", [username]);
+  const user = rows[0];
+  if (!user || !user.is_active || !(await bcrypt.compare(password,user.password_hash)))
+    return reply.code(401).send({error:"INVALID_CREDENTIALS",message:"بيانات الدخول غير صحيحة"});
+  const permissions = await pool.query(`
+    SELECT DISTINCT p.permission_code
+    FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id
+    JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=$1
+  `,[user.id]);
+  const access_token = app.jwt.sign({sub:user.id,username:user.username,permissions:permissions.rows.map(x=>x.permission_code)});
+  await pool.query("INSERT INTO audit_log(user_id,action,entity_type,after_data) VALUES($1,'LOGIN','USER',$2)",[user.id,JSON.stringify({device_id})]);
+  return {access_token,token_type:"Bearer",expires_in:1200,user:{id:user.id,username:user.username,display_name_ar:user.display_name_ar},permissions:permissions.rows.map(x=>x.permission_code)};
+});
+
+app.get("/v1/me",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT id,username,display_name_ar FROM users WHERE id=$1 AND is_active=true",[request.user.sub]);
+  if(!rows[0]) return {error:"USER_DISABLED"};
+  return rows[0];
+});
+
+app.get("/v1/accounts",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT id,code,name_ar,parent_id,level_no,account_class,normal_side,statement_group,is_postable,is_active,is_control,currency_code FROM accounts WHERE is_active=true ORDER BY code");
+  return {data:rows};
+});
+app.get("/v1/counterparties",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT id,party_code,name_ar,party_type,phone,address,control_account_id,is_active FROM counterparties WHERE is_active=true ORDER BY name_ar");
+  return {data:rows};
+});
+app.get("/v1/warehouses",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT id,code,name_ar,location,manager_name,is_active FROM warehouses WHERE is_active=true ORDER BY code");
+  return {data:rows};
+});
+app.post("/v1/warehouses",{preHandler:[requireAuth,requirePermission("WAREHOUSE_CREATE")]},async(request,reply)=>{
+  const {code,name_ar,location,manager_name}=request.body||{};
+  if(!code||!name_ar) return reply.code(400).send({error:"VALIDATION",message:"رمز واسم المستودع مطلوبان"});
+  const result=await inTransaction(async client=>{
+    const {rows}=await client.query("INSERT INTO warehouses(code,name_ar,location,manager_name) VALUES($1,$2,$3,$4) RETURNING *",[code,name_ar,location||null,manager_name||null]);
+    await audit(request,client,"CREATE","WAREHOUSE",rows[0].id,{code,name_ar});
+    return rows[0];
+  });
+  return reply.code(201).send(result);
+});
+app.get("/v1/items",{preHandler:requireAuth},async request=>{
+  const q=(request.query?.q||"").trim();
+  const {rows}=await pool.query(`
+    SELECT i.id,i.sku,i.name_ar,i.base_unit_code,i.unit_family,i.default_purchase_unit_code,
+      i.default_sales_unit_code,i.barcode,i.description,i.manufacturer,i.inventory_account_id,
+      i.cogs_account_id,i.revenue_account_id,i.is_active
+    FROM items i WHERE i.is_active=true AND ($1='' OR i.sku ILIKE '%'||$1||'%' OR i.name_ar ILIKE '%'||$1||'%' OR COALESCE(i.barcode,'') ILIKE '%'||$1||'%')
+    ORDER BY i.name_ar LIMIT 500
+  `,[q]);
+  return {data:rows};
+});
+app.post("/v1/items",{preHandler:[requireAuth,requirePermission("ITEM_CREATE")]},async(request,reply)=>{
+  const b=request.body||{};
+  if(!b.sku||!b.name_ar||!b.base_unit_code||!b.inventory_account_id||!b.cogs_account_id||!b.revenue_account_id)
+    return reply.code(400).send({error:"VALIDATION",message:"بيانات المادة وحساباتها ووحدة الأساس مطلوبة"});
+  const result=await inTransaction(async client=>{
+    const {rows}=await client.query(`
+      INSERT INTO items(sku,name_ar,base_unit_code,unit_family,default_purchase_unit_code,default_sales_unit_code,category_id,barcode,description,manufacturer,inventory_account_id,cogs_account_id,revenue_account_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *
+    `,[b.sku,b.name_ar,b.base_unit_code,b.unit_family|| (["KG","TONNE"].includes(b.base_unit_code)?"MASS":"COUNT"),b.default_purchase_unit_code||b.base_unit_code,b.default_sales_unit_code||b.base_unit_code,b.category_id||null,b.barcode||null,b.description||null,b.manufacturer||null,b.inventory_account_id,b.cogs_account_id,b.revenue_account_id]);
+    await audit(request,client,"CREATE","ITEM",rows[0].id,{sku:b.sku,name_ar:b.name_ar});
+    return rows[0];
+  });
+  return reply.code(201).send(result);
+});
+app.get("/v1/shipments",{preHandler:requireAuth},async request=>{
+  const direction=request.query?.direction;
+  const {rows}=await pool.query(`
+    SELECT s.*,cp.name_ar AS supplier_name
+    FROM shipments s LEFT JOIN counterparties cp ON cp.id=s.supplier_id
+    WHERE ($1::text IS NULL OR s.direction=$1)
+    ORDER BY s.shipment_date DESC,s.created_at DESC LIMIT 500
+  `,[direction||null]);
+  return {data:rows};
+});
+app.post("/v1/shipments",{preHandler:[requireAuth,requirePermission("SHIPMENT_CREATE")]},async(request,reply)=>{
+  const b=request.body||{};
+  if(!b.shipment_no||!b.display_name||!b.direction||!b.shipment_date||!b.currency_code||!b.exchange_rate)
+    return reply.code(400).send({error:"VALIDATION",message:"رقم الشحنة واسمها واتجاهها وتاريخها وعملتها وسعر الصرف مطلوبة"});
+  const {rows}=await pool.query(`
+    INSERT INTO shipments(shipment_no,display_name,direction,shipment_date,currency_code,exchange_rate,supplier_id,customer_id,vessel_name,port_name,created_by)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *
+  `,[b.shipment_no,b.display_name,b.direction,b.shipment_date,b.currency_code,b.exchange_rate,b.supplier_id||null,b.customer_id||null,b.vessel_name||null,b.port_name||null,request.user.sub]);
+  await pool.query("INSERT INTO audit_log(user_id,action,entity_type,entity_id,after_data) VALUES($1,'CREATE','SHIPMENT',$2,$3)",[request.user.sub,rows[0].id,JSON.stringify({shipment_no:b.shipment_no})]);
+  return reply.code(201).send(rows[0]);
+});
+app.get("/v1/stock/by-warehouse",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT * FROM eastern_stock_by_warehouse ORDER BY warehouse_name,item_name_ar");
+  return {data:rows};
+});
+app.get("/v1/reports/trial-balance",{preHandler:requireAuth},async request=>{
+  const from=request.query?.from||"1900-01-01",to=request.query?.to||"2999-12-31";
+  const {rows}=await pool.query(`
+    SELECT a.id,a.code,a.name_ar,a.account_class,a.normal_side,
+      COALESCE(sum(jl.debit_usd),0)::numeric(20,2) debit_usd,
+      COALESCE(sum(jl.credit_usd),0)::numeric(20,2) credit_usd,
+      (COALESCE(sum(jl.debit_usd),0)-COALESCE(sum(jl.credit_usd),0))::numeric(20,2) balance_usd
+    FROM accounts a LEFT JOIN journal_lines jl ON jl.account_id=a.id
+    LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.status='POSTED' AND je.entry_date BETWEEN $1 AND $2
+    WHERE a.is_active=true GROUP BY a.id ORDER BY a.code
+  `,[from,to]);
+  return {data:rows};
+});
+
+app.post("/v1/sales/:id/post",{preHandler:[requireAuth,requirePermission("SALES_POST")]},async(request,reply)=>{
+  const {rows}=await pool.query("SELECT eastern_post_warehouse_sale($1,$2) AS journal_entry_id",[request.params.id,request.user.sub]);
+  return reply.send({status:"POSTED",journal_entry_id:rows[0].journal_entry_id});
+});
+app.post("/v1/sales/:id/post-vessel",{preHandler:[requireAuth,requirePermission("SALES_POST")]},async(request,reply)=>{
+  const {rows}=await pool.query("SELECT eastern_post_vessel_sale($1,$2) AS journal_entry_id",[request.params.id,request.user.sub]);
+  return reply.send({status:"POSTED",journal_entry_id:rows[0].journal_entry_id});
+});
+app.post("/v1/shipments/:id/allocate-costs",{preHandler:[requireAuth,requirePermission("SHIPMENT_COST_ALLOCATE")]},async(request,reply)=>{
+  const {cost_id,basis}=request.body||{};
+  if(!cost_id||!["VALUE","QUANTITY"].includes(basis)) return reply.code(400).send({error:"VALIDATION",message:"معرف التكلفة وأساس توزيع صحيح مطلوبان"});
+  const {rows}=await pool.query("SELECT eastern_allocate_shipment_cost($1,$2) AS allocated_total_usd",[cost_id,basis]);
+  return reply.send({allocated_total_usd:rows[0].allocated_total_usd});
+});
+app.post("/v1/inventory/transfers",{preHandler:[requireAuth,requirePermission("INVENTORY_TRANSFER")]},async(request,reply)=>{
+  const b=request.body||{};
+  const {rows}=await pool.query("SELECT eastern_transfer_stock($1,$2,$3,$4,$5,$6,$7,$8,$9) AS transfer_id",[b.transfer_no,b.transfer_date,b.item_id,b.from_warehouse_id,b.to_warehouse_id,b.quantity,b.notes||null,b.movement_date||b.transfer_date,request.user.sub]);
+  return reply.code(201).send({transfer_id:rows[0].transfer_id});
+});
+app.post("/v1/admin/reset-operational-data",{preHandler:[requireAuth,requirePermission("RESET_OPERATIONAL_DATA")]},async(request,reply)=>{
+  const b=request.body||{};
+  if(!b.backup_run_id||b.confirmation!=="تصفير جميع الحركات"||!b.reason)
+    return reply.code(400).send({error:"VALIDATION",message:"يلزم رقم نسخة احتياطية وعبارة التأكيد والسبب"});
+  const {rows}=await pool.query("SELECT eastern_reset_operational_data($1,$2,$3,$4) AS result",[request.user.sub,b.backup_run_id,b.confirmation,b.reason]);
+  return reply.send(rows[0].result);
+});
+
+const port=Number(process.env.PORT||8080);
+await app.listen({host:"0.0.0.0",port});
+process.on("SIGTERM",async()=>{await app.close();await pool.end();});
