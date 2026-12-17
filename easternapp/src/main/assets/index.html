@@ -74,7 +74,7 @@ tbody tr:last-child td{border-bottom:0}
 <script>
 const pages=[...document.querySelectorAll('.page')],nav=[...document.querySelectorAll('[data-page]')];
 let easternApiBase='', easternAccessToken=null;
-const savedApiUrl=localStorage.getItem('eastern_api_url')||'';
+const savedApiUrl=localStorage.getItem('eastern_api_url')||'https://qsoiiiuoubxhmgiehykv.supabase.co/functions/v1/eastern-api';
 const apiStatus=document.getElementById('api-status'),loginBackdrop=document.getElementById('login-backdrop'),loginForm=document.getElementById('login-form'),loginMessage=document.getElementById('login-message');
 if(savedApiUrl) document.getElementById('api-url').value=savedApiUrl;
 document.getElementById('open-login')?.addEventListener('click',()=>{loginBackdrop.style.display='flex';});
@@ -122,7 +122,7 @@ async function loadPackagingVariants(){
  const source=document.getElementById('packaging-source-variant'),target=document.getElementById('packaging-target-variant');
  if(!item){if(source)source.innerHTML='<option value="">شكل الإخراج</option>';if(target)target.innerHTML='<option value="">شكل الإدخال المكيس</option>';return;}
  const d=await easternApiRequest('/v1/items/'+encodeURIComponent(item)+'/stock-variants');
- if(source)source.innerHTML='<option value="">شكل الإخراج</option>'+d.data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.variant_name_ar)+'</option>').join('');
+ if(source)source.innerHTML='<option value="">شكل الإخراج</option>'+d.data.filter(x=>x.presentation_type==='BULK').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.variant_name_ar)+'</option>').join('');
  if(target)target.innerHTML='<option value="">شكل الإدخال المكيس</option>'+d.data.filter(x=>x.presentation_type==='PACKAGED').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.variant_name_ar)+'</option>').join('');
 }
 async function loadPackagingSetup(){
