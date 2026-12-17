@@ -83,9 +83,9 @@ app.get("/v1/items",{preHandler:requireAuth},async request=>{
   const q=(request.query?.q||"").trim();
   const {rows}=await pool.query(`
     SELECT i.id,i.sku,i.name_ar,i.base_unit_code,i.unit_family,i.default_purchase_unit_code,
-      i.default_sales_unit_code,i.barcode,i.description,i.manufacturer,i.inventory_account_id,
-      i.cogs_account_id,i.revenue_account_id,i.is_active
-    FROM items i WHERE i.is_active=true AND ($1='' OR i.sku ILIKE '%'||$1||'%' OR i.name_ar ILIKE '%'||$1||'%' OR COALESCE(i.barcode,'') ILIKE '%'||$1||'%')
+      i.default_sales_unit_code,i.barcode,i.description,i.manufacturer,c.name_ar AS category_name,
+      i.inventory_account_id,i.vessel_inventory_account_id,i.cogs_account_id,i.revenue_account_id,i.is_active
+    FROM items i LEFT JOIN item_categories c ON c.id=i.category_id WHERE i.is_active=true AND ($1='' OR i.sku ILIKE '%'||$1||'%' OR i.name_ar ILIKE '%'||$1||'%' OR COALESCE(i.barcode,'') ILIKE '%'||$1||'%')
     ORDER BY i.name_ar LIMIT 500
   `,[q]);
   return {data:rows};
@@ -107,8 +107,10 @@ app.post("/v1/items",{preHandler:[requireAuth,requirePermission("ITEM_CREATE")]}
 app.get("/v1/shipments",{preHandler:requireAuth},async request=>{
   const direction=request.query?.direction;
   const {rows}=await pool.query(`
-    SELECT s.*,cp.name_ar AS supplier_name
-    FROM shipments s LEFT JOIN counterparties cp ON cp.id=s.supplier_id
+    SELECT s.*,sp.name_ar AS supplier_name,cu.name_ar AS customer_name
+    FROM shipments s
+    LEFT JOIN counterparties sp ON sp.id=s.supplier_id
+    LEFT JOIN counterparties cu ON cu.id=s.customer_id
     WHERE ($1::text IS NULL OR s.direction=$1)
     ORDER BY s.shipment_date DESC,s.created_at DESC LIMIT 500
   `,[direction||null]);
@@ -193,11 +195,15 @@ app.get("/v1/dashboard/summary",{preHandler:requireAuth},async request=>{
   const {rows}=await pool.query(`
     SELECT
       (SELECT count(*) FROM shipments WHERE status NOT IN ('CLOSED','CANCELLED'))::int AS active_shipments,
-      (SELECT count(*) FROM items WHERE is_active=true)::int AS active_items,
+      (SELECT count(*) FROM cash_accounts WHERE is_active=true)::int AS active_cash_accounts,
       (SELECT count(*) FROM warehouses WHERE is_active=true)::int AS active_warehouses,
       (SELECT count(*) FROM sales_documents WHERE status='POSTED')::int AS posted_sales,
-      (SELECT COALESCE(sum(quantity_on_hand_base),0) FROM eastern_stock_by_warehouse)::numeric(24,4) AS stock_quantity_base,
-      (SELECT COALESCE(sum(inventory_value_usd),0) FROM eastern_stock_by_warehouse)::numeric(20,2) AS stock_value_usd
+      (SELECT COALESCE(sum(inventory_value_usd),0) FROM eastern_stock_by_warehouse)::numeric(20,2) AS stock_value_usd,
+      (SELECT COALESCE(sum(CASE WHEN a.account_class='REVENUE' THEN jl.credit_usd-jl.debit_usd ELSE 0 END),0)
+       -COALESCE(sum(CASE WHEN a.account_class='COGS' THEN jl.debit_usd-jl.credit_usd ELSE 0 END),0)
+       -COALESCE(sum(CASE WHEN a.account_class='EXPENSE' THEN jl.debit_usd-jl.credit_usd ELSE 0 END),0)
+       FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.status='POSTED'
+       JOIN accounts a ON a.id=jl.account_id)::numeric(20,2) AS net_profit_usd
   `);
   return rows[0];
 });

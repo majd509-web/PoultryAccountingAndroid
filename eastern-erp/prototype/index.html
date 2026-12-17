@@ -90,7 +90,7 @@ async function loadApiPage(id){
  if(!easternAccessToken)return;
  if(id==='home'){
   const d=await easternApiRequest('/v1/dashboard/summary');
-  const vals=[d.active_shipments,d.stock_value_usd+' USD',d.active_items,d.posted_sales];
+  const vals=[d.active_shipments,d.stock_value_usd+' USD',d.active_cash_accounts,d.net_profit_usd+' USD'];
   document.querySelectorAll('#home .tiles .tile strong').forEach((el,i)=>el.textContent=vals[i]??'—');
  }
  if(id==='imports'){
@@ -104,7 +104,7 @@ async function loadApiPage(id){
  }
  if(id==='items'){
   const d=await easternApiRequest('/v1/items');
-  rowsInto('items-table-body',d.data,x=>`<tr><td>${esc(x.sku)}</td><td>${esc(x.name_ar)}</td><td>${esc(x.manufacturer||'-')}</td><td>${esc(x.base_unit_code)}</td><td>${x.is_active?'فعال':'معطل'}</td><td>-</td></tr>`,6);
+  rowsInto('items-table-body',d.data,x=>`<tr><td>${esc(x.sku)}</td><td>${esc(x.name_ar)}</td><td>${esc(x.category_name||'-')}</td><td>${esc(x.base_unit_code)}</td><td>${x.is_active?'فعال':'معطل'}</td><td>-</td></tr>`,6);
  }
  if(id==='transport'){
   const d=await easternApiRequest('/v1/transport');
