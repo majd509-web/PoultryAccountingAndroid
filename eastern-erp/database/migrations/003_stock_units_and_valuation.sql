@@ -41,7 +41,7 @@ ALTER TABLE items
   ALTER COLUMN unit_family SET NOT NULL,
   ALTER COLUMN unit_family SET DEFAULT 'MASS';
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='items_base_unit_fk') THEN
     ALTER TABLE items ADD CONSTRAINT items_base_unit_fk
@@ -53,7 +53,7 @@ BEGIN
       (unit_family='COUNT' AND base_unit_code='UNIT')
     );
   END IF;
-END $;
+END $$;
 
 CREATE TABLE IF NOT EXISTS item_unit_conversions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
