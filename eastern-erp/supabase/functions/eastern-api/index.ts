@@ -60,6 +60,27 @@ async function handle(req) {
   const r=await query("SELECT current_database() AS database,current_setting('server_version') AS postgres_version,now() AS server_time");
   return json({status:"ok",service:"eastern-trading-erp-api",database_connection:"connected",database_name:r[0].database,postgres_version:r[0].postgres_version,server_time:r[0].server_time});
  }
+
+ if(req.method==="POST"&&path==="/v1/auth/bootstrap-admin"){
+  const b=await bodyOf(req);
+  if(!b.setup_code||!b.username||!b.display_name_ar||!b.password||b.password.length<12)return fail("رمز التهيئة واسم المستخدم والاسم وكلمة مرور لا تقل عن 12 خانة مطلوبة");
+  const setup=await query("SELECT secret_value FROM api_runtime_config WHERE config_key='ADMIN_SETUP_CODE'");
+  if(!setup.length||setup[0].secret_value!==b.setup_code)return fail("رمز التهيئة غير صحيح أو سبق استخدامه",403,"INVALID_SETUP_CODE");
+  const user=await db.begin(async tx=>{
+   await tx.unsafe("SELECT pg_advisory_xact_lock(hashtextextended('EASTERN_FIRST_ADMIN_SETUP',0))");
+   const count=await tx.unsafe("SELECT count(*)::int AS n FROM users");
+   if(Number(count[0].n)>0)throw Object.assign(new Error("تم إنشاء مستخدمين بالفعل؛ التهيئة الأولى مغلقة"),{status:409});
+   const hash=await bcrypt.hash(b.password,12);
+   const rows=await tx.unsafe("INSERT INTO users(username,display_name_ar,password_hash,is_active) VALUES($1,$2,$3,true) RETURNING id,username,display_name_ar",[b.username,b.display_name_ar,hash]);
+   const roles=await tx.unsafe("INSERT INTO roles(role_name) VALUES('SYSTEM_ADMIN') ON CONFLICT(role_name) DO UPDATE SET role_name=EXCLUDED.role_name RETURNING id");
+   await tx.unsafe("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[rows[0].id,roles[0].id]);
+   await tx.unsafe("INSERT INTO role_permissions(role_id,permission_id) SELECT $1,id FROM permissions ON CONFLICT DO NOTHING",[roles[0].id]);
+   await tx.unsafe("UPDATE api_runtime_config SET secret_value='USED',updated_at=now() WHERE config_key='ADMIN_SETUP_CODE'");
+   await tx.unsafe("INSERT INTO audit_log(user_id,action,entity_type,entity_id,after_data) VALUES($1,'INITIAL_ADMIN_SETUP','USER',$1,$2::jsonb)",[rows[0].id,JSON.stringify({username:b.username,all_permissions_granted:true})]);
+   return rows[0];
+  });
+  return json({status:"CREATED",message:"تم إنشاء مدير النظام بنجاح. سجّل الدخول الآن ببيانات المدير.",user:{username:user.username,display_name_ar:user.display_name_ar}},201);
+ }
  if(req.method==="POST"&&path==="/v1/auth/login") return await login(req);
  const user=await authenticate(req);
  const method=req.method;
