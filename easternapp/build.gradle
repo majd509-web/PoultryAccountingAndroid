@@ -10,4 +10,15 @@ android {
         versionCode 1
         versionName '0.1'
     }
+    signingConfigs {
+        stable {
+            storeFile file("$rootDir/app/release.keystore")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias "poultryrelease"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.stable }
+    }
 }
