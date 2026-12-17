@@ -50,28 +50,6 @@ jobs:
         run: |
           APK="easternapp/build/outputs/apk/debug/easternapp-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-      - name: Capture real Android interface screenshots
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            mkdir -p eastern-ui-screenshots
-            adb install -r easternapp/build/outputs/apk/debug/easternapp-debug.apk
-            for page in home imports items exports transport warehouses accounts cash reports backup settings; do
-              adb shell am force-stop com.eastern.trading
-              adb shell am start -n com.eastern.trading/.MainActivity --es capture_page "$page"
-              sleep 3
-              adb exec-out screencap -p > "eastern-ui-screenshots/$page.png"
-            done
-      - name: Upload real Android UI screenshots
-        uses: actions/upload-artifact@v4
-        with:
-          name: EasternTrading-Android-UI-Screenshots
-          path: eastern-ui-screenshots/*.png
-          if-no-files-found: error
       - name: Upload accounting APK
         uses: actions/upload-artifact@v4
         with:
@@ -90,4 +68,84 @@ jobs:
         with:
           name: EasternTrading-Android-apk
           path: easternapp/build/outputs/apk/debug/easternapp-debug.apk
+          if-no-files-found: error
+
+  capture-ui:
+    if: github.ref == 'refs/heads/eastern-trading-erp'
+    needs: build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: eastern_erp
+          POSTGRES_USER: eastern
+          POSTGRES_PASSWORD: eastern_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eastern -d eastern_erp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://eastern:eastern_ci_password@localhost:5432/eastern_erp
+      JWT_SECRET: ci-only-secret-not-for-production-123456789012
+      PGSSLMODE: disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install API dependencies
+        working-directory: eastern-erp/server
+        run: npm install
+      - name: Apply PostgreSQL migrations
+        working-directory: eastern-erp/server
+        run: npm run migrate
+      - name: Create temporary screenshot administrator
+        working-directory: eastern-erp/server
+        run: npm run create-admin -- ciadmin "مدير الاختبار" "CI-Only-Password-12345"
+      - name: Seed isolated training transactions
+        working-directory: eastern-erp/server
+        run: npm run seed-demo
+      - name: Reconcile demo accounting and inventory
+        working-directory: eastern-erp/server
+        run: node scripts/verify-demo.js
+      - name: Start authenticated API for emulator
+        working-directory: eastern-erp/server
+        run: |
+          node src/server.js > /tmp/eastern-api.log 2>&1 &
+          echo $! > /tmp/eastern-api.pid
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health >/tmp/eastern-health.json; then break; fi
+            sleep 2
+          done
+          cat /tmp/eastern-health.json
+      - name: Download Android APK from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: EasternTrading-Android-apk
+          path: eastern-apk
+      - name: Capture live Android screens against PostgreSQL demo data
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            mkdir -p eastern-ui-screenshots
+            adb install -r eastern-apk/easternapp-debug.apk
+            for page in home imports items exports transport warehouses accounts cash reports backup settings; do
+              adb shell am force-stop com.eastern.trading
+              adb shell am start -n com.eastern.trading/.MainActivity --es capture_page "$page" --es api_url "http://10.0.2.2:8080/v1" --es api_username "ciadmin" --es api_password "CI-Only-Password-12345"
+              sleep 5
+              adb exec-out screencap -p > "eastern-ui-screenshots/$page.png"
+            done
+      - name: Upload real Android UI screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasternTrading-Android-UI-Screenshots
+          path: eastern-ui-screenshots/*.png
           if-no-files-found: error
