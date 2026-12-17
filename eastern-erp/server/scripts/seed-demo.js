@@ -126,10 +126,11 @@ try{
  const transfer=(await client.query(`INSERT INTO cash_transfers(transfer_no,transfer_date,from_cash_account_id,to_cash_account_id,from_currency,to_currency,from_amount,to_amount,exchange_rate,notes)
  VALUES('DEMO-CASH-001','2026-12-11',$1,$2,'USD','SYP',100,1550000,15500,'تحويل تدريبي من الدولار إلى الليرة')
  ON CONFLICT(transfer_no) DO UPDATE SET notes=EXCLUDED.notes RETURNING id`,[usdCash,sypCash])).rows[0].id;
- await journal('DEMO-CASH-GL','2026-12-11','CASH_TRANSFER',transfer,'تحويل بين الصناديق بسعر 15500',[
+ const cashJournal=await journal('DEMO-CASH-GL','2026-12-11','CASH_TRANSFER',transfer,'تحويل بين الصناديق بسعر 15500',[
  {account:cashSyp,currency:'SYP',rate:15500,debit:1550000,debitUsd:100,description:'الصندوق السوري 1'},
  {account:cashUsd,credit:100,creditUsd:100,description:'الصندوق دولار 1'}
  ],admin);
+ await client.query("UPDATE cash_transfers SET journal_entry_id=$2 WHERE id=$1",[transfer,cashJournal]);
  await client.query("COMMIT");
  console.log("Demo transactions seeded: import, landed costs, vessel receipt/sale, purchase, warehouse receipt/sale, transfer, transport, advance, expense, FX cash transfer.");
 }catch(e){await client.query("ROLLBACK");console.error(e);process.exitCode=1;}

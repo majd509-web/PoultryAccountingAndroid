@@ -54,6 +54,12 @@ jobs:
       - name: Create temporary CI administrator
         working-directory: eastern-erp/server
         run: npm run create-admin -- ciadmin "مدير الاختبار" "CI-Only-Password-12345"
+      - name: Seed isolated demo transactions
+        working-directory: eastern-erp/server
+        run: npm run seed-demo
+      - name: Verify demo inventory and accounting reconciliation
+        working-directory: eastern-erp/server
+        run: node scripts/verify-demo.js
       - name: Start API and verify authenticated endpoints
         working-directory: eastern-erp/server
         run: |
