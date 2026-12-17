@@ -429,6 +429,36 @@ paths:
           schema: { type: string, format: date }
       responses:
         '200': { description: Accrual-basis profit and loss report }
+  /admin/data-reset/preview:
+    post:
+      tags: [Backups]
+      operationId: previewOperationalReset
+      description: Requires RESET_OPERATIONAL_DATA permission and recent administrator re-authentication. Does not delete data.
+      responses:
+        '200': { description: Counts of operational rows to be cleared and master data that will be preserved }
+        '403': { description: Missing reset permission }
+  /admin/data-reset/execute:
+    post:
+      tags: [Backups]
+      operationId: executeOperationalReset
+      description: Requires recent re-authentication, a completed encrypted backup with SHA-256 verification, typed confirmation, reason, and idempotency key. Runs the database reset in one transaction.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [backup_run_id, confirmation, reason]
+              properties:
+                backup_run_id: { type: string, format: uuid }
+                confirmation: { type: string, const: "تصفير جميع الحركات" }
+                reason: { type: string, minLength: 8, maxLength: 500 }
+      responses:
+        '200': { description: Operational transactions cleared; master data and audit/backup history preserved }
+        '403': { description: Missing reset permission or recent re-authentication }
+        '409': { description: Backup is not encrypted, complete or checksum-verified }
   /admin/backups:
     get:
       tags: [Backups]
