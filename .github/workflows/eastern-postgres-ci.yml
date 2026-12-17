@@ -104,3 +104,6 @@ jobs:
         run: |
           curl -fsS https://qsoiiiuoubxhmgiehykv.supabase.co/functions/v1/eastern-api/health > /tmp/eastern-edge-health.json
           node -e "const h=require('/tmp/eastern-edge-health.json'); if(h.status!=='ok'||h.database_connection!=='connected') process.exit(1); console.log('PASS: deployed Supabase API is connected to PostgreSQL '+h.postgres_version)"
+          status=$(curl -sS -o /tmp/eastern-bootstrap.json -w "%{http_code}" -X POST https://qsoiiiuoubxhmgiehykv.supabase.co/functions/v1/eastern-api/v1/auth/bootstrap-admin -H "content-type: application/json" -d '{"setup_code":"invalid-ci-probe","username":"ci-probe","display_name_ar":"CI probe","password":"NotARealPassword123!"}')
+          test "$status" = "403"
+          echo "PASS: one-time administrator bootstrap rejects invalid setup codes"
