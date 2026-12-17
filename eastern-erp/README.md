@@ -64,3 +64,15 @@ Important accounting boundaries:
 - `database/migrations/004_stock_posting_and_weighted_average_cost.sql`: controlled movement posting, moving weighted-average issue cost, negative-stock prevention, movement immutability, and atomic inter-warehouse transfer.
 - Acceptance scenarios: `tests/stock_units_and_valuation_acceptance.md` and `tests/inventory_weighted_average_and_transfer_acceptance.md`.
 - These SQL files have been committed and statically reviewed for key structural conditions. They have NOT yet been executed against PostgreSQL; no claim is made that database integration tests or a production APK build have passed.
+
+
+## Sales posting and vessel inventory foundation
+
+- Migration 005 adds an atomic warehouse-sale posting function. It creates the stock issue using the weighted-average cost engine, writes the sales-line COGS, posts customer/revenue/COGS/inventory journal lines, marks the document posted, and writes an audit record in one database transaction.
+- Migration 006 adds a separate on-vessel inventory movement ledger. Shipment items can be received in partial lots at supplier value plus capitalizable costs allocated to that shipment item. Vessel sales must identify the exact shipment item and post against its remaining quantity and carrying value.
+- Warehouse and vessel sale channels are intentionally separate because on-vessel goods are not yet assigned to a physical warehouse.
+- Acceptance arithmetic and rollback expectations are documented in `tests/sales_posting_end_to_end_acceptance.md`.
+
+### Important implementation boundary
+
+The SQL functions are database-side posting primitives, not yet exposed through an authenticated production API. No live PostgreSQL server has been provisioned or connected in this repository, and these migrations have not been executed. Therefore no claim is made that live posting, database backup/restore, Google Drive, or production authentication is operational. Those require a managed PostgreSQL deployment, a server API, secret configuration, storage credentials, and a tested restore environment.
