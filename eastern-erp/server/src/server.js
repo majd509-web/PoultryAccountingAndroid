@@ -105,15 +105,19 @@ app.post("/v1/items",{preHandler:[requireAuth,requirePermission("ITEM_CREATE")]}
   return reply.code(201).send(result);
 });
 app.get("/v1/shipments",{preHandler:requireAuth},async request=>{
-  const direction=request.query?.direction;
+  const direction=request.query?.direction||null;
+  const q=(request.query?.q||"").trim();
   const {rows}=await pool.query(`
     SELECT s.*,sp.name_ar AS supplier_name,cu.name_ar AS customer_name
     FROM shipments s
     LEFT JOIN counterparties sp ON sp.id=s.supplier_id
     LEFT JOIN counterparties cu ON cu.id=s.customer_id
     WHERE ($1::text IS NULL OR s.direction=$1)
+      AND ($2='' OR s.shipment_no ILIKE '%'||$2||'%' OR s.display_name ILIKE '%'||$2||'%'
+        OR COALESCE(s.customs_declaration_no,'') ILIKE '%'||$2||'%'
+        OR COALESCE(s.declared_quantity_tonnes::text,'') ILIKE '%'||$2||'%')
     ORDER BY s.shipment_date DESC,s.created_at DESC LIMIT 500
-  `,[direction||null]);
+  `,[direction,q]);
   return {data:rows};
 });
 app.post("/v1/shipments",{preHandler:[requireAuth,requirePermission("SHIPMENT_CREATE")]},async(request,reply)=>{
@@ -121,9 +125,9 @@ app.post("/v1/shipments",{preHandler:[requireAuth,requirePermission("SHIPMENT_CR
   if(!b.shipment_no||!b.display_name||!b.direction||!b.shipment_date||!b.currency_code||!b.exchange_rate)
     return reply.code(400).send({error:"VALIDATION",message:"رقم الشحنة واسمها واتجاهها وتاريخها وعملتها وسعر الصرف مطلوبة"});
   const {rows}=await pool.query(`
-    INSERT INTO shipments(shipment_no,display_name,direction,shipment_date,currency_code,exchange_rate,supplier_id,customer_id,vessel_name,port_name,created_by)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *
-  `,[b.shipment_no,b.display_name,b.direction,b.shipment_date,b.currency_code,b.exchange_rate,b.supplier_id||null,b.customer_id||null,b.vessel_name||null,b.port_name||null,request.user.sub]);
+    INSERT INTO shipments(shipment_no,display_name,direction,shipment_date,currency_code,exchange_rate,supplier_id,customer_id,vessel_name,port_name,customs_declaration_no,declared_quantity_tonnes,created_by)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *
+  `,[b.shipment_no,b.display_name,b.direction,b.shipment_date,b.currency_code,b.exchange_rate,b.supplier_id||null,b.customer_id||null,b.vessel_name||null,b.port_name||null,b.customs_declaration_no||null,b.declared_quantity_tonnes||null,request.user.sub]);
   await pool.query("INSERT INTO audit_log(user_id,action,entity_type,entity_id,after_data) VALUES($1,'CREATE','SHIPMENT',$2,$3)",[request.user.sub,rows[0].id,JSON.stringify({shipment_no:b.shipment_no})]);
   return reply.code(201).send(rows[0]);
 });
@@ -171,9 +175,9 @@ app.post("/v1/sales",{preHandler:[requireAuth,requirePermission("SALES_CREATE")]
     const doc=rows[0];
     for(const line of b.lines){
       await client.query(`
-        INSERT INTO sales_lines(document_id,item_id,shipment_item_id,quantity,entered_quantity,entered_unit_code,unit_price_currency,line_total_currency,line_total_usd,cost_of_goods_usd)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0)
-      `,[doc.id,line.item_id,line.shipment_item_id||null,line.quantity,line.entered_quantity,line.entered_unit_code,line.unit_price_currency,line.line_total_currency,line.line_total_usd]);
+        INSERT INTO sales_lines(document_id,item_id,shipment_item_id,quantity,entered_quantity,entered_unit_code,unit_price_currency,line_total_currency,line_total_usd,cost_of_goods_usd,stock_variant_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10)
+      `,[doc.id,line.item_id,line.shipment_item_id||null,line.quantity,line.entered_quantity,line.entered_unit_code,line.unit_price_currency,line.line_total_currency,line.line_total_usd,line.stock_variant_id||null]);
     }
     await audit(request,client,"CREATE","SALE",doc.id,{document_no:b.document_no,lines:b.lines.length});
     return doc;
@@ -252,8 +256,58 @@ app.get("/v1/dashboard/summary",{preHandler:requireAuth},async request=>{
   return rows[0];
 });
 app.get("/v1/stock/by-warehouse",{preHandler:requireAuth},async request=>{
-  const {rows}=await pool.query("SELECT * FROM eastern_stock_by_warehouse ORDER BY warehouse_name,item_name_ar");
+  const {rows}=await pool.query("SELECT * FROM eastern_stock_by_warehouse ORDER BY warehouse_name,item_name_ar,variant_code");
   return {data:rows};
+});
+app.get("/v1/items/:id/stock-variants",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT id,item_id,variant_code,variant_name_ar,presentation_type,package_weight_kg,is_default,is_active FROM item_stock_variants WHERE item_id=$1 AND is_active=true ORDER BY is_default DESC,variant_name_ar",[request.params.id]);
+  return {data:rows};
+});
+app.post("/v1/items/:id/stock-variants",{preHandler:[requireAuth,requirePermission("PACKAGING_CREATE")]},async(request,reply)=>{
+  const b=request.body||{};
+  if(!b.variant_code||!b.variant_name_ar||b.presentation_type!=="PACKAGED"||!b.package_weight_kg||Number(b.package_weight_kg)<=0)
+    return reply.code(400).send({error:"VALIDATION",message:"رمز وشكل التعبئة ووزن العبوة مطلوبان"});
+  const {rows}=await pool.query("INSERT INTO item_stock_variants(item_id,variant_code,variant_name_ar,presentation_type,package_weight_kg,is_default) VALUES($1,$2,$3,'PACKAGED',$4,false) RETURNING *",[request.params.id,b.variant_code,b.variant_name_ar,b.package_weight_kg]);
+  await audit(request,pool,"CREATE","STOCK_VARIANT",rows[0].id,{item_id:request.params.id,variant_code:b.variant_code});
+  return reply.code(201).send(rows[0]);
+});
+app.get("/v1/packaging",{preHandler:requireAuth},async request=>{
+ const {rows}=await pool.query(`SELECT p.*,i.name_ar AS item_name_ar,sv.variant_name_ar AS source_variant_name,tv.variant_name_ar AS target_variant_name,sw.name_ar AS source_warehouse_name,dw.name_ar AS destination_warehouse_name
+ FROM packaging_operations p JOIN items i ON i.id=p.item_id
+ JOIN item_stock_variants sv ON sv.id=p.source_variant_id JOIN item_stock_variants tv ON tv.id=p.target_variant_id
+ JOIN warehouses sw ON sw.id=p.source_warehouse_id JOIN warehouses dw ON dw.id=p.destination_warehouse_id
+ ORDER BY p.operation_date DESC,p.created_at DESC LIMIT 500`);
+ return {data:rows};
+});
+app.post("/v1/packaging",{preHandler:[requireAuth,requirePermission("PACKAGING_CREATE")]},async(request,reply)=>{
+ const b=request.body||{};
+ if(!b.operation_no||!b.operation_date||!b.item_id||!b.source_variant_id||!b.target_variant_id||!b.source_warehouse_id||!b.destination_warehouse_id||!b.quantity||!b.unit_code||!Array.isArray(b.costs))
+  return reply.code(400).send({error:"VALIDATION",message:"بيانات سند التغليف والمستودعين والكمية والتكاليف مطلوبة"});
+ const {rows}=await pool.query("SELECT eastern_post_packaging_operation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12) AS operation_id",
+ [b.operation_no,b.operation_date,b.item_id,b.source_variant_id,b.target_variant_id,b.source_warehouse_id,b.destination_warehouse_id,b.quantity,b.unit_code,JSON.stringify(b.costs),request.user.sub,b.notes||null]);
+ await audit(request,pool,"POST","PACKAGING",rows[0].operation_id,{operation_no:b.operation_no,quantity:b.quantity});
+ return reply.code(201).send({operation_id:rows[0].operation_id,status:"POSTED"});
+});
+app.post("/v1/inventory/transfers/variant",{preHandler:[requireAuth,requirePermission("INVENTORY_TRANSFER")]},async(request,reply)=>{
+ const b=request.body||{};
+ if(!b.stock_variant_id)return reply.code(400).send({error:"VALIDATION",message:"حدد شكل المخزون المطلوب نقله"});
+ const {rows}=await pool.query("SELECT eastern_transfer_stock_variant($1,$2,$3,$4,$5,$6,$7,$8,$9) AS transfer_id",[b.transfer_no,b.transfer_date,b.item_id,b.stock_variant_id,b.from_warehouse_id,b.to_warehouse_id,b.quantity,b.unit_code,b.notes||null]);
+ return reply.code(201).send({transfer_id:rows[0].transfer_id});
+});
+app.get("/v1/cash-vouchers",{preHandler:requireAuth},async request=>{
+ const {rows}=await pool.query(`SELECT v.*,c.name_ar AS cash_account_name,p.name_ar AS party_name
+ FROM cash_vouchers v JOIN cash_accounts c ON c.id=v.cash_account_id
+ LEFT JOIN counterparties p ON p.id=v.party_id ORDER BY v.voucher_date DESC,v.voucher_no DESC LIMIT 500`);
+ return {data:rows};
+});
+app.post("/v1/cash-vouchers",{preHandler:[requireAuth,requirePermission("CASH_VOUCHER_VIEW")]},async(request,reply)=>{
+ const b=request.body||{};
+ if(!b.voucher_no||!["RECEIPT","PAYMENT"].includes(b.voucher_type)||!b.voucher_date||!b.cash_account_id||!b.currency_code||!b.exchange_rate||!Array.isArray(b.lines)||!b.lines.length)
+  return reply.code(400).send({error:"VALIDATION",message:"بيانات سند القبض أو الدفع والحسابات مطلوبة"});
+ const {rows}=await pool.query("SELECT eastern_post_cash_voucher($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10) AS voucher_id",
+ [b.voucher_no,b.voucher_type,b.voucher_date,b.cash_account_id,b.currency_code,b.exchange_rate,JSON.stringify(b.lines),b.party_id||null,b.description||"سند نقدي",request.user.sub]);
+ await audit(request,pool,"POST","CASH_VOUCHER",rows[0].voucher_id,{voucher_no:b.voucher_no,voucher_type:b.voucher_type});
+ return reply.code(201).send({voucher_id:rows[0].voucher_id,status:"POSTED"});
 });
 app.get("/v1/reports/trial-balance",{preHandler:requireAuth},async request=>{
   const from=request.query?.from||"1900-01-01",to=request.query?.to||"2999-12-31";

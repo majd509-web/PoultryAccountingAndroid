@@ -155,6 +155,8 @@ paths:
                 customer_id: { type: string, format: uuid }
                 vessel_name: { type: string }
                 port_name: { type: string }
+                customs_declaration_no: { type: string, maxLength: 100 }
+                declared_quantity_tonnes: { type: number, exclusiveMinimum: 0 }
       responses:
         '201': { description: Draft shipment created with its custom display name }
   /shipments/{shipmentId}/costs:
@@ -304,6 +306,7 @@ paths:
                     required: [item_id, entered_quantity, entered_unit_code, unit_price_currency]
                     properties:
                       item_id: { type: string, format: uuid }
+                      stock_variant_id: { type: string, format: uuid }
                       entered_quantity: { type: number, exclusiveMinimum: 0 }
                       entered_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
                       unit_price_currency: { type: number, minimum: 0 }
@@ -515,3 +518,50 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+
+  /items/{itemId}/stock-variants:
+    get:
+      tags: [Inventory]
+      operationId: listItemStockVariants
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Bulk and packaged presentations belonging to the item }
+    post:
+      tags: [Inventory]
+      operationId: createPackagedPresentation
+      responses:
+        '201': { description: New packaged presentation }
+  /packaging:
+    get:
+      tags: [Inventory]
+      operationId: listPackagingOperations
+      responses:
+        '200': { description: Packaging operations and their added costs }
+    post:
+      tags: [Inventory]
+      operationId: postPackagingOperation
+      description: Atomically issues bulk stock, receives packaged stock in the selected destination warehouse, capitalizes added costs and posts the related journal entry.
+      responses:
+        '201': { description: Packaging operation posted atomically }
+  /inventory/transfers/variant:
+    post:
+      tags: [Inventory]
+      operationId: transferStockPresentation
+      responses:
+        '201': { description: Transfers the selected bulk or packaged presentation with its carrying value }
+  /cash-vouchers:
+    get:
+      tags: [Cash]
+      operationId: listCashVouchers
+      responses:
+        '200': { description: Cash receipts and payments }
+    post:
+      tags: [Cash]
+      operationId: postCashVoucher
+      description: Posts a receipt or payment from one cash account against one or more offset accounts and optional counterparties.
+      responses:
+        '201': { description: Cash voucher and balanced journal posted }
