@@ -22,7 +22,15 @@ This document defines expected behavior; it is not evidence of execution on Post
 - Total quantity/value by item across warehouses must reconcile to the sum of warehouse balances.
 - Total inventory carrying value must reconcile to inventory control accounts after all postings.
 
-## 4. Threshold alert behavior
+## 4. Choosing a source warehouse
+- Request 700 KG of item A.
+- The source-options function converts the request into the item's base unit.
+- Warehouses that can fulfill the full quantity appear before warehouses that cannot.
+- Each option shows available quantity, average cost, carrying value and shortfall.
+- The user can choose one warehouse or create a transfer from another warehouse with stock.
+- Suggested warehouse order is advisory; the final posting function rechecks stock under transaction locks.
+
+## 5. Threshold alert behavior
 Example: Item A has 100 KG in Warehouse 1 and a minimum threshold of 20 KG.
 - An issue reducing stock from 25 KG to 19 KG creates one BELOW_MINIMUM event.
 - A further issue reducing 19 KG to 15 KG does not create another crossing event while stock remains below threshold.
@@ -32,7 +40,7 @@ Example: Item A has 100 KG in Warehouse 1 and a minimum threshold of 20 KG.
 - A warehouse-specific rule takes precedence over the global item rule, including when that specific rule is disabled.
 - Threshold quantities are stored in the item's canonical base unit.
 
-## 5. Below-cost sale controls
+## 6. Below-cost sale controls
 - The pre-posting preview compares each line's sale value in USD to the estimated current carrying cost.
 - If sale value is lower, the confirmation screen must show the expected loss per line and total.
 - Default policy: warn=true, block=false. The authorized user can configure a hard block separately.
@@ -40,7 +48,7 @@ Example: Item A has 100 KG in Warehouse 1 and a minimum threshold of 20 KG.
 - A below-cost posted line creates one auditable warning with sale value, actual cost and loss amount.
 - If blocking is enabled, posting fails atomically and leaves no stock movement, journal entry or posted document.
 
-## 6. Concurrency and integrity
+## 7. Concurrency and integrity
 - Concurrent stock issues for the same item and warehouse must serialize under the stock lock.
 - Alert events must not duplicate for the same rule and movement.
 - A failed sale posting must roll back its journal, stock movement, warning and document status together.
