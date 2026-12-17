@@ -48,3 +48,19 @@ Important accounting boundaries:
 - An advance is a balance-sheet receivable until supported costs are settled; it is not expensed merely because cash was handed over.
 - The vessel-sale route and warehouse-sale route are distinct. Inland delivery cost is included only when the company bears it and the accounting policy classifies it as inventory/sale cost.
 - The database scripts have been committed but have NOT yet been applied to a live PostgreSQL server or validated by executing a full accounting integration test. Do not treat them as production-ready.
+
+
+## Inventory units, valuation and movement controls
+
+- Each item has one canonical stock unit. Mass items support KG and TONNE entry/display, with 1 TONNE = 1,000 KG. The original entered quantity and unit are retained for audit.
+- New mass items default to TONNE; legacy item units are mapped from the existing Arabic unit label. Review legacy labels before applying migration 003, especially items whose unit label was blank or inaccurate.
+- Migration 004 introduces immutable stock movements and moving weighted-average costing for issues. Outgoing quantities are checked under an item/warehouse transaction lock; negative stock is rejected.
+- Warehouse transfers are posted atomically through `eastern_transfer_stock`, preserving the exact carrying value between warehouses.
+- The valuation view derives quantity and value from posted movements. Sales posting still must connect its stock issue and journal entry in one server transaction before the end-to-end inventory/GL reconciliation is considered complete.
+
+### Migration and verification status
+
+- `database/migrations/003_stock_units_and_valuation.sql`: unit dictionary, item-specific unit conversion, and inventory valuation view.
+- `database/migrations/004_stock_posting_and_weighted_average_cost.sql`: controlled movement posting, moving weighted-average issue cost, negative-stock prevention, movement immutability, and atomic inter-warehouse transfer.
+- Acceptance scenarios: `tests/stock_units_and_valuation_acceptance.md` and `tests/inventory_weighted_average_and_transfer_acceptance.md`.
+- These SQL files have been committed and statically reviewed for key structural conditions. They have NOT yet been executed against PostgreSQL; no claim is made that database integration tests or a production APK build have passed.
