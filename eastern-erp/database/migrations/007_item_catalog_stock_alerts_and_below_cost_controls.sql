@@ -86,12 +86,13 @@ BEGIN
   -- A warehouse-specific rule takes precedence over the global item rule.
   SELECT * INTO v_rule
   FROM stock_alert_rules
-  WHERE item_id=NEW.item_id AND is_enabled=true AND notify_below_minimum=true
+  WHERE item_id=NEW.item_id
     AND (warehouse_id=NEW.warehouse_id OR warehouse_id IS NULL)
   ORDER BY (warehouse_id IS NOT NULL) DESC
   LIMIT 1;
 
-  IF FOUND AND v_previous>=v_rule.minimum_quantity_base
+  IF FOUND AND v_rule.is_enabled AND v_rule.notify_below_minimum
+     AND v_previous>=v_rule.minimum_quantity_base
      AND v_current<v_rule.minimum_quantity_base THEN
     INSERT INTO stock_alert_events(
       rule_id,item_id,warehouse_id,movement_id,quantity_after_base,minimum_quantity_base
