@@ -139,7 +139,13 @@ try{
  {account:cashUsd,credit:100,creditUsd:100,description:'الصندوق دولار 1'}
  ],admin);
  await client.query("UPDATE cash_transfers SET journal_entry_id=$2 WHERE id=$1",[transfer,cashJournal]);
+ if(!(await client.query("SELECT 1 FROM cash_vouchers WHERE voucher_no='DEMO-CV-REC-001'")).rows.length)
+ await client.query("SELECT eastern_post_cash_voucher('DEMO-CV-REC-001','RECEIPT','2026-12-12',$1,'USD',1,$2::jsonb,$3,'قبض دفعة من العميل - مثال تدريبي',$4)",
+ [usdCash,JSON.stringify([{account_id:customerAccount,party_id:customer,amount_currency:300,amount_usd:300,description:'تحصيل من العميل'}]),customer,admin]);
+ if(!(await client.query("SELECT 1 FROM cash_vouchers WHERE voucher_no='DEMO-CV-PAY-001'")).rows.length)
+ await client.query("SELECT eastern_post_cash_voucher('DEMO-CV-PAY-001','PAYMENT','2026-12-13',$1,'USD',1,$2::jsonb,$3,'دفع أجور نقل - مثال تدريبي',$4)",
+ [usdCash,JSON.stringify([{account_id:expenseAccount,party_id:carrier,amount_currency:150,amount_usd:150,description:'أجور نقل مدفوعة'}]),carrier,admin]);
  await client.query("COMMIT");
- console.log("Demo transactions seeded: import, landed costs, vessel receipt/sale, purchase, warehouse receipt/sale, transfer, transport, bulk-to-packaged conversion, advance, expense, FX cash transfer.");
+ console.log("Demo transactions seeded: import, landed costs, vessel receipt/sale, purchase, warehouse receipt/sale, transfer, transport, bulk-to-packaged conversion, advance, expense, FX cash transfer, cash receipt and cash payment vouchers.");
 }catch(e){await client.query("ROLLBACK");console.error(e);process.exitCode=1;}
 finally{client.release();await pool.end();}
