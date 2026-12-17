@@ -66,7 +66,7 @@ jobs:
           done
           node --input-type=module <<'NODE'
           const health = await (await fetch('http://127.0.0.1:8080/health')).json();
-          if (health.status !== 'ok' || health.database !== 'connected') throw new Error('API health check failed');
+          if (health.status !== 'ok' || health.database_connection !== 'connected') throw new Error('API health check failed');
           const login = await fetch('http://127.0.0.1:8080/v1/auth/login', {
             method:'POST', headers:{'content-type':'application/json'},
             body:JSON.stringify({username:'ciadmin',password:'CI-Only-Password-12345',device_id:'github-actions-ci-device'})

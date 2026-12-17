@@ -31,7 +31,7 @@ app.setErrorHandler((error, request, reply) => {
 
 app.get("/health", async () => {
   const { rows } = await pool.query("SELECT current_database() AS database, current_setting('server_version') AS postgres_version, now() AS server_time");
-  return {status:"ok",service:"eastern-trading-erp-api",database:"connected",...rows[0]};
+  return {status:"ok",service:"eastern-trading-erp-api",database_connection:"connected",database_name:rows[0].database,postgres_version:rows[0].postgres_version,server_time:rows[0].server_time};
 });
 
 app.post("/v1/auth/login", async (request, reply) => {
