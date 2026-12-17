@@ -96,9 +96,9 @@ app.post("/v1/items",{preHandler:[requireAuth,requirePermission("ITEM_CREATE")]}
     return reply.code(400).send({error:"VALIDATION",message:"بيانات المادة وحساباتها ووحدة الأساس مطلوبة"});
   const result=await inTransaction(async client=>{
     const {rows}=await client.query(`
-      INSERT INTO items(sku,name_ar,base_unit_code,unit_family,default_purchase_unit_code,default_sales_unit_code,category_id,barcode,description,manufacturer,inventory_account_id,cogs_account_id,revenue_account_id)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *
-    `,[b.sku,b.name_ar,b.base_unit_code,b.unit_family|| (["KG","TONNE"].includes(b.base_unit_code)?"MASS":"COUNT"),b.default_purchase_unit_code||b.base_unit_code,b.default_sales_unit_code||b.base_unit_code,b.category_id||null,b.barcode||null,b.description||null,b.manufacturer||null,b.inventory_account_id,b.cogs_account_id,b.revenue_account_id]);
+      INSERT INTO items(sku,name_ar,base_unit_code,unit_family,default_purchase_unit_code,default_sales_unit_code,category_id,barcode,description,manufacturer,inventory_account_id,vessel_inventory_account_id,cogs_account_id,revenue_account_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *
+    `,[b.sku,b.name_ar,b.base_unit_code,b.unit_family|| (["KG","TONNE"].includes(b.base_unit_code)?"MASS":"COUNT"),b.default_purchase_unit_code||b.base_unit_code,b.default_sales_unit_code||b.base_unit_code,b.category_id||null,b.barcode||null,b.description||null,b.manufacturer||null,b.inventory_account_id,b.vessel_inventory_account_id||null,b.cogs_account_id,b.revenue_account_id]);
     await audit(request,client,"CREATE","ITEM",rows[0].id,{sku:b.sku,name_ar:b.name_ar});
     return rows[0];
   });

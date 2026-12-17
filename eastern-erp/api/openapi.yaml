@@ -107,6 +107,7 @@ paths:
                 default_purchase_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
                 default_sales_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
                 inventory_account_id: { type: string, format: uuid }
+                vessel_inventory_account_id: { type: string, format: uuid }
                 cogs_account_id: { type: string, format: uuid }
                 revenue_account_id: { type: string, format: uuid }
       responses:
