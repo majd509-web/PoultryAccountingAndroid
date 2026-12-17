@@ -102,6 +102,8 @@ DECLARE
   v_line shipment_items%ROWTYPE;
   v_item items%ROWTYPE;
   v_allocated_cost numeric(20,2);
+  v_expected_cost numeric(20,2);
+  v_allocated_shipment_cost numeric(20,2);
   v_total_qty numeric(20,4);
   v_already_received numeric(20,4);
   v_unit_cost numeric(20,6);
@@ -117,6 +119,21 @@ BEGIN
   FROM shipment_cost_allocations sca
   JOIN shipment_costs sc ON sc.id=sca.shipment_cost_id
   WHERE sca.shipment_item_id=v_line.id AND sc.is_capitalizable=true;
+
+  SELECT COALESCE(sum(amount_usd),0)
+    INTO v_expected_cost
+  FROM shipment_costs
+  WHERE shipment_id=v_line.shipment_id AND is_capitalizable=true;
+
+  SELECT COALESCE(sum(sca.allocated_amount_usd),0)
+    INTO v_allocated_shipment_cost
+  FROM shipment_cost_allocations sca
+  JOIN shipment_costs sc ON sc.id=sca.shipment_cost_id
+  WHERE sc.shipment_id=v_line.shipment_id AND sc.is_capitalizable=true;
+
+  IF round(v_expected_cost,2)<>round(v_allocated_shipment_cost,2) THEN
+    RAISE EXCEPTION 'Cannot receive shipment item before all capitalizable shipment costs are fully allocated';
+  END IF;
 
   v_total_qty:=round(v_line.quantity,4);
   SELECT COALESCE(sum(quantity_in),0)-COALESCE(sum(quantity_out),0)
