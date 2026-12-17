@@ -84,7 +84,14 @@ BEGIN
     IF NEW.unit_cost_usd IS NULL OR NEW.unit_cost_usd < 0 THEN
       RAISE EXCEPTION 'A receipt requires a non-negative unit cost';
     END IF;
-    NEW.total_cost_usd := round(NEW.quantity_in * NEW.unit_cost_usd,2);
+    IF NEW.movement_type='TRANSFER_IN' AND NEW.source_type='INVENTORY_TRANSFER' THEN
+      SELECT total_cost_usd,unit_cost_usd
+        INTO NEW.total_cost_usd,NEW.unit_cost_usd
+      FROM inventory_transfers WHERE id=NEW.source_id;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Transfer valuation source not found'; END IF;
+    ELSE
+      NEW.total_cost_usd := round(NEW.quantity_in * NEW.unit_cost_usd,2);
+    END IF;
   END IF;
 
   NEW.posted_at := COALESCE(NEW.posted_at,now());
@@ -148,5 +155,70 @@ END $$;
 
 COMMENT ON FUNCTION eastern_post_stock_movement IS
 'Post one immutable stock movement. Incoming cost is supplied from approved valuation; outgoing cost is assigned using moving weighted average under an item/warehouse transaction lock.';
+
+
+-- Move stock between warehouses atomically while preserving its exact carrying value.
+CREATE OR REPLACE FUNCTION eastern_transfer_stock(
+  p_transfer_no varchar,
+  p_transfer_date date,
+  p_item_id uuid,
+  p_from_warehouse_id uuid,
+  p_to_warehouse_id uuid,
+  p_quantity numeric,
+  p_unit_code varchar,
+  p_notes text DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql AS $
+DECLARE
+  v_transfer_id uuid;
+  v_out_id uuid;
+  v_in_id uuid;
+  v_qty numeric(20,4);
+  v_unit_cost numeric(20,6);
+  v_total_cost numeric(20,2);
+  v_lock bigint;
+BEGIN
+  IF p_from_warehouse_id=p_to_warehouse_id THEN
+    RAISE EXCEPTION 'Source and destination warehouses must differ';
+  END IF;
+  v_qty := round(eastern_convert_item_quantity(p_item_id,p_quantity,p_unit_code),4);
+
+  FOR v_lock IN
+    SELECT hashtextextended(p_item_id::text || ':' || wh::text,0)
+    FROM unnest(ARRAY[p_from_warehouse_id,p_to_warehouse_id]) wh
+    ORDER BY 1
+  LOOP
+    PERFORM pg_advisory_xact_lock(v_lock);
+  END LOOP;
+
+  INSERT INTO inventory_transfers(
+    transfer_no,transfer_date,item_id,from_warehouse_id,to_warehouse_id,
+    quantity,unit_cost_usd,total_cost_usd,notes
+  ) VALUES (
+    p_transfer_no,p_transfer_date,p_item_id,p_from_warehouse_id,p_to_warehouse_id,
+    v_qty,0,0,p_notes
+  ) RETURNING id INTO v_transfer_id;
+
+  v_out_id := eastern_post_stock_movement(
+    p_transfer_no || '-OUT',p_transfer_date,p_item_id,p_from_warehouse_id,
+    'TRANSFER_OUT',p_quantity,p_unit_code,NULL,'INVENTORY_TRANSFER',v_transfer_id,p_notes
+  );
+
+  SELECT unit_cost_usd,total_cost_usd INTO v_unit_cost,v_total_cost
+  FROM inventory_movements WHERE id=v_out_id;
+
+  UPDATE inventory_transfers
+  SET unit_cost_usd=v_unit_cost,total_cost_usd=v_total_cost
+  WHERE id=v_transfer_id;
+
+  v_in_id := eastern_post_stock_movement(
+    p_transfer_no || '-IN',p_transfer_date,p_item_id,p_to_warehouse_id,
+    'TRANSFER_IN',p_quantity,p_unit_code,v_unit_cost,'INVENTORY_TRANSFER',v_transfer_id,p_notes
+  );
+
+  RETURN v_transfer_id;
+END $;
+
+COMMENT ON FUNCTION eastern_transfer_stock IS
+'Atomically transfers stock between warehouses at the exact source carrying value; both movements and transfer document roll back together on any failure.';
 
 COMMIT;
