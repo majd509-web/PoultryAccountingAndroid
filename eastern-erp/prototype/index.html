@@ -31,6 +31,23 @@ tbody tr:last-child td{border-bottom:0}
 @media(max-width:560px){.metric-row{grid-template-columns:1fr}.tablewrap{border-radius:9px}table{min-width:720px}th,td{padding:10px 8px;font-size:12px}}
 @media(max-width:950px){.shell{grid-template-columns:1fr}aside{border-left:0;border-bottom:1px solid var(--line);padding:10px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap}.tiles{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}
 @media(max-width:560px){header{align-items:flex-start;flex-direction:column}.credit{width:100%}main{padding:12px}.tiles{gap:8px}.tile{padding:12px}.quick{grid-template-columns:repeat(2,1fr)}table{min-width:560px}.tablewrap{overflow:auto}}
+
+/* Final responsive table rules override legacy per-page rules consistently. */
+.tablewrap{display:block;width:100%;max-width:100%;overflow-x:auto!important;overflow-y:hidden;scrollbar-gutter:stable}
+.tablewrap table{width:100%;min-width:760px!important;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.tablewrap th,.tablewrap td{padding:12px 10px;line-height:1.55;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+.panel{min-width:0;overflow:hidden}
+.panel .toolbar{align-items:center}
+.panel .toolbar input,.panel .toolbar select{flex:1 1 180px}
+@media(max-width:950px){.shell{grid-template-columns:1fr}.panel{width:100%}}
+@media(max-width:560px){
+  .tablewrap{width:100%;max-width:100%;overflow-x:auto!important}
+  .tablewrap table{min-width:760px!important}
+  .tablewrap th,.tablewrap td{padding:10px 8px;font-size:12px}
+  .panel{padding:13px}
+  .toolbar>*{flex:1 1 100%;width:100%}
+}
+
 </style></head>
 <body>
 <header><div class="brand"><div class="emblem">✧</div><div><h1>شركة الشرقية للاستيراد والتصدير</h1><p>معاً نحو عالم التجارة العالمية</p></div></div><div class="credit">تنفيذ وإشراف: الأستاذ مجد السعيد　|　0952442472</div></header>
