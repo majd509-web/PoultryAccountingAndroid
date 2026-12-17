@@ -1,0 +1,53 @@
+name: Eastern ERP PostgreSQL integration checks
+
+on:
+  push:
+    branches: [eastern-trading-erp]
+    paths:
+      - 'eastern-erp/database/**'
+      - 'eastern-erp/server/**'
+      - '.github/workflows/eastern-postgres-ci.yml'
+  pull_request:
+    branches: [eastern-trading-erp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: eastern_erp
+          POSTGRES_USER: eastern
+          POSTGRES_PASSWORD: eastern_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eastern -d eastern_erp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://eastern:eastern_ci_password@localhost:5432/eastern_erp
+      JWT_SECRET: ci-only-secret-not-for-production-123456789012
+      PGSSLMODE: disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: eastern-erp/server/package.json
+      - name: Install API dependencies
+        working-directory: eastern-erp/server
+        run: npm install
+      - name: Apply baseline schema, migrations and Arabic chart seed
+        working-directory: eastern-erp/server
+        run: npm run migrate
+      - name: Verify installed database objects
+        working-directory: eastern-erp/server
+        run: node scripts/smoke-test.js
