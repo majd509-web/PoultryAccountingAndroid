@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
                         + ",username:" + JSONObject.quote(apiUsername)
                         + ",password:" + JSONObject.quote(apiPassword)
                         + "}).then(data=>{"
-                        + "const s=document.getElementById('api-status');if(s)s.textContent='متصل: '+data.user.display_name_ar;"
+                        + "const s=document.getElementById('api-status');if(s)s.textContent='متصل: '+data.user.display_name_ar;const b=document.getElementById('login-backdrop');if(b)b.style.display='none';"
                         + "if(window.loadApiPage)window.loadApiPage(" + JSONObject.quote(capturePage == null ? "home" : capturePage) + ");"
                         + "}).catch(error=>console.error('ERP demo login failed',error));";
                     view.evaluateJavascript(js, null);
