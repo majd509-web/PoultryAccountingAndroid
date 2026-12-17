@@ -82,10 +82,60 @@ document.getElementById('close-login')?.addEventListener('click',()=>{loginBackd
 function easternNormalizeApiUrl(value){const u=new URL(value.trim());if(u.protocol!=='https:' && !['localhost','127.0.0.1','10.0.2.2'].includes(u.hostname)) throw new Error('يجب استخدام HTTPS للخادم المنشور');let out=u.toString();if(out.endsWith('/'))out=out.slice(0,-1);return out;}
 async function easternApiRequest(path,options={}){if(!easternApiBase||!easternAccessToken)throw new Error('يجب تسجيل الدخول إلى الخادم أولاً');const response=await fetch(easternApiBase+path,{...options,headers:{'content-type':'application/json',authorization:'Bearer '+easternAccessToken,...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||'فشل الاتصال بالخادم');return data;}
 window.EasternERP={request:easternApiRequest,async login({apiUrl,username,password}){const normalized=easternNormalizeApiUrl(apiUrl);easternApiBase=normalized.endsWith('/v1')?normalized.slice(0,-3):normalized;const response=await fetch(easternApiBase+'/v1/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password,device_id:'android-'+(localStorage.getItem('eastern_device_id')||(localStorage.setItem('eastern_device_id',String(Date.now())+'-'+String(Math.random()).slice(2)),localStorage.getItem('eastern_device_id')))})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||'تعذر تسجيل الدخول');easternAccessToken=data.access_token;localStorage.setItem('eastern_api_url',easternApiBase);await easternApiRequest('/v1/me');return data;},resetOperationalData:({backup_run_id,confirmation,reason})=>easternApiRequest('/v1/admin/reset-operational-data',{method:'POST',body:JSON.stringify({backup_run_id,confirmation,reason})}),backup:async()=>{throw new Error('خدمة النسخ والاستعادة لم تُنشر بعد على الخادم');}};
+
+document.getElementById('shipment-search-form')?.addEventListener('submit',e=>{e.preventDefault();loadApiPage('imports').catch(err=>alert(err.message));});
+document.getElementById('shipment-form')?.addEventListener('submit',async e=>{
+ e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());
+ for(const k of ['supplier_id','customer_id','customs_declaration_no','declared_quantity_tonnes'])if(!b[k])b[k]=null;
+ b.exchange_rate=Number(b.exchange_rate);if(b.declared_quantity_tonnes)b.declared_quantity_tonnes=Number(b.declared_quantity_tonnes);
+ try{await easternApiRequest('/v1/shipments',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadApiPage('imports');alert('تم إنشاء الشحنة.');}catch(err){alert(err.message);}
+});
+document.getElementById('packaging-item')?.addEventListener('change',()=>loadPackagingVariants().catch(err=>alert(err.message)));
+document.getElementById('packaging-variant-form')?.addEventListener('submit',async e=>{
+ e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const item=b.item_id;delete b.item_id;b.package_weight_kg=Number(b.package_weight_kg);
+ try{await easternApiRequest('/v1/items/'+encodeURIComponent(item)+'/stock-variants',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadPackagingSetup();document.getElementById('packaging-item').value=item;await loadPackagingVariants();alert('تمت إضافة شكل التعبئة.');}catch(err){alert(err.message);}
+});
+document.getElementById('packaging-form')?.addEventListener('submit',async e=>{
+ e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const amount=Number(b.amount_currency||0);
+ b.quantity=Number(b.quantity);b.exchange_rate=Number(b.exchange_rate);
+ b.costs=amount>0?[{description:b.cost_description||'تكلفة تغليف إضافية',cost_type:'PACKAGING',currency_code:b.currency_code,exchange_rate:b.exchange_rate,amount_currency:amount,offset_account_id:b.offset_account_id}]:[];
+ for(const k of ['cost_description','amount_currency','currency_code','exchange_rate','offset_account_id'])delete b[k];
+ try{await easternApiRequest('/v1/packaging',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadPackagingSetup();alert('تم ترحيل سند التغليف وتحديث الجرد والتكلفة.');}catch(err){alert(err.message);}
+});
+document.getElementById('cash-voucher-form')?.addEventListener('submit',async e=>{
+ e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const amount=Number(b.amount_currency);
+ b.exchange_rate=Number(b.exchange_rate);b.lines=[{account_id:b.account_id,party_id:b.party_id||null,amount_currency:amount,description:b.description}];
+ delete b.account_id;delete b.amount_currency;
+ try{await easternApiRequest('/v1/cash-vouchers',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadApiPage('cash');alert('تم ترحيل السند والقيد المحاسبي.');}catch(err){alert(err.message);}
+});
 loginForm?.addEventListener('submit',async e=>{e.preventDefault();loginMessage.textContent='جارٍ الاتصال والتحقق من الحساب...';try{const data=await window.EasternERP.login({apiUrl:document.getElementById('api-url').value,username:document.getElementById('api-username').value,password:document.getElementById('api-password').value});apiStatus.textContent='متصل: '+data.user.display_name_ar;loginMessage.textContent='تم تسجيل الدخول إلى قاعدة بيانات الشركة بنجاح.';await loadApiPage(document.querySelector('.page.active')?.id||'home');document.getElementById('api-password').value='';setTimeout(()=>loginBackdrop.style.display='none',900);}catch(err){easternAccessToken=null;apiStatus.textContent='الخادم غير متصل';loginMessage.textContent=err.message;}});
 function show(id){pages.forEach(p=>p.classList.toggle('active',p.id===id));nav.forEach(n=>n.classList.toggle('active',n.dataset.page===id));if(easternAccessToken)loadApiPage(id).catch(err=>console.error(err));}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function rowsInto(id,rows,render,cols){const el=document.getElementById(id);if(!el)return;el.innerHTML=rows.length?rows.map(render).join(''):`<tr><td colspan="${cols}" class="muted">لا توجد سجلات في قاعدة البيانات.</td></tr>`;}
+
+async function fillSimpleSelect(id,rows,placeholder,labelFn){
+ const el=document.getElementById(id);if(!el)return;
+ el.innerHTML='<option value="">'+placeholder+'</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(labelFn(x))+'</option>').join('');
+}
+async function loadPackagingVariants(){
+ const item=document.getElementById('packaging-item')?.value;
+ const source=document.getElementById('packaging-source-variant'),target=document.getElementById('packaging-target-variant');
+ if(!item){if(source)source.innerHTML='<option value="">شكل الإخراج</option>';if(target)target.innerHTML='<option value="">شكل الإدخال المكيس</option>';return;}
+ const d=await easternApiRequest('/v1/items/'+encodeURIComponent(item)+'/stock-variants');
+ if(source)source.innerHTML='<option value="">شكل الإخراج</option>'+d.data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.variant_name_ar)+'</option>').join('');
+ if(target)target.innerHTML='<option value="">شكل الإدخال المكيس</option>'+d.data.filter(x=>x.presentation_type==='PACKAGED').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.variant_name_ar)+'</option>').join('');
+}
+async function loadPackagingSetup(){
+ const results=await Promise.all([easternApiRequest('/v1/items'),easternApiRequest('/v1/warehouses'),easternApiRequest('/v1/accounts'),easternApiRequest('/v1/packaging')]);
+ const items=results[0].data,wh=results[1].data,accounts=results[2].data,ops=results[3].data;
+ await fillSimpleSelect('packaging-item',items,'اختر المادة',x=>x.name_ar);
+ await fillSimpleSelect('packaging-variant-item',items,'اختر المادة',x=>x.name_ar);
+ await fillSimpleSelect('packaging-source-warehouse',wh,'مستودع الإخراج',x=>x.name_ar);
+ await fillSimpleSelect('packaging-destination-warehouse',wh,'مستودع الإدخال',x=>x.name_ar);
+ await fillSimpleSelect('packaging-offset-account',accounts.filter(x=>x.is_postable),'حساب دفع التكلفة',x=>x.code+' - '+x.name_ar);
+ rowsInto('packaging-table-body',ops,x=>'<tr><td>'+esc(x.operation_no)+'</td><td>'+esc(x.item_name_ar)+'</td><td>'+esc(x.source_variant_name)+'</td><td>'+esc(x.target_variant_name)+'</td><td>'+Number(x.quantity_base||0).toLocaleString('en-US')+'</td><td>'+esc(x.source_warehouse_name)+'</td><td>'+esc(x.destination_warehouse_name)+'</td><td>'+Number(x.total_cost_usd||0).toFixed(2)+'</td></tr>',8);
+ await loadPackagingVariants();
+}
 async function loadApiPage(id){
  if(!easternAccessToken)return;
  if(id==='home'){
@@ -94,44 +144,56 @@ async function loadApiPage(id){
   document.querySelectorAll('#home .tiles .tile strong').forEach((el,i)=>el.textContent=vals[i]??'—');
  }
  if(id==='imports'){
-  const d=await easternApiRequest('/v1/shipments?direction=IMPORT');
-  rowsInto('imports-table-body',d.data,x=>`<tr><td>${esc(x.shipment_no)}</td><td>${esc(x.display_name)}</td><td>${esc(x.supplier_name)}</td><td>${esc(x.vessel_name)}</td><td>${esc(x.shipment_date)}</td><td>${esc(x.status)}</td></tr>`,6);
+  const q=document.getElementById('shipment-search')?.value||'';
+  const direction=document.querySelector('#shipment-form [name=direction]')?.value||'IMPORT';
+  const d=await easternApiRequest('/v1/shipments?direction='+direction+'&q='+encodeURIComponent(q));
+  rowsInto('imports-table-body',d.data,x=>'<tr><td>'+esc(x.shipment_no)+'</td><td>'+esc(x.display_name)+'</td><td>'+esc(x.customs_declaration_no||'-')+'</td><td>'+Number(x.declared_quantity_tonnes||0).toLocaleString('en-US')+'</td><td>'+esc(x.supplier_name||x.customer_name||'-')+'</td><td>'+esc(x.vessel_name||'-')+'</td><td>'+esc(x.shipment_date)+'</td><td>'+esc(x.status)+'</td></tr>',8);
+  const parties=await easternApiRequest('/v1/counterparties');
+  const fill=(id,filter,label)=>{const el=document.getElementById(id);if(el)el.innerHTML='<option value="">'+label+'</option>'+parties.data.filter(filter).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name_ar)+'</option>').join('');};
+  fill('shipment-supplier',x=>x.party_type==='SUPPLIER','المورد (اختياري)');
+  fill('shipment-customer',x=>x.party_type==='CUSTOMER','العميل (اختياري)');
  }
  if(id==='exports'){
-  const [s,e]=await Promise.all([easternApiRequest('/v1/sales'),easternApiRequest('/v1/shipments?direction=EXPORT')]);
-  rowsInto('sales-table-body',s.data,x=>`<tr><td>${esc(x.document_no)}</td><td>${esc(x.customer_name)}</td><td>${x.sale_channel==='VESSEL'?'ظهر السفينة':'المستودع'}</td><td>${esc(x.warehouse_name||'-')}</td><td>${Number(x.subtotal_usd||0).toLocaleString('en-US',{minimumFractionDigits:2})}</td><td>${esc(x.status)}</td></tr>`,6);
-  rowsInto('export-shipments-body',e.data,x=>`<tr><td>${esc(x.shipment_no)}</td><td>${esc(x.display_name)}</td><td>${esc(x.customer_name||'-')}</td><td>${esc(x.vessel_name||'-')}</td><td>${esc(x.shipment_date)}</td><td>${esc(x.status)}</td></tr>`,6);
+  const pair=await Promise.all([easternApiRequest('/v1/sales'),easternApiRequest('/v1/shipments?direction=EXPORT')]);
+  rowsInto('sales-table-body',pair[0].data,x=>'<tr><td>'+esc(x.document_no)+'</td><td>'+esc(x.customer_name)+'</td><td>'+(x.sale_channel==='VESSEL'?'ظهر السفينة':'المستودع')+'</td><td>'+esc(x.warehouse_name||'-')+'</td><td>'+Number(x.subtotal_usd||0).toFixed(2)+'</td><td>'+esc(x.status)+'</td></tr>',6);
+  rowsInto('export-shipments-body',pair[1].data,x=>'<tr><td>'+esc(x.shipment_no)+'</td><td>'+esc(x.display_name)+'</td><td>'+esc(x.customer_name||'-')+'</td><td>'+esc(x.vessel_name||'-')+'</td><td>'+esc(x.shipment_date)+'</td><td>'+esc(x.status)+'</td></tr>',6);
  }
  if(id==='items'){
   const d=await easternApiRequest('/v1/items');
-  rowsInto('items-table-body',d.data,x=>`<tr><td>${esc(x.sku)}</td><td>${esc(x.name_ar)}</td><td>${esc(x.category_name||'-')}</td><td>${esc(x.base_unit_code)}</td><td>${x.is_active?'فعال':'معطل'}</td><td>-</td></tr>`,6);
+  rowsInto('items-table-body',d.data,x=>'<tr><td>'+esc(x.sku)+'</td><td>'+esc(x.name_ar)+'</td><td>'+esc(x.category_name||'-')+'</td><td>'+esc(x.base_unit_code)+'</td><td>'+(x.is_active?'فعال':'معطل')+'</td><td>-</td></tr>',6);
  }
  if(id==='transport'){
   const d=await easternApiRequest('/v1/transport');
-  rowsInto('transport-table-body',d.data,x=>`<tr><td>${esc(x.trip_no)}</td><td>${esc(x.carrier_name)}</td><td>${esc(x.driver_name)}</td><td>${esc(x.driver_phone)}</td><td>${esc(x.vehicle_no)}</td><td>${esc(x.warehouse_name)}</td><td>${Number(x.freight_cost_usd||0).toFixed(2)}</td></tr>`,7);
+  rowsInto('transport-table-body',d.data,x=>'<tr><td>'+esc(x.trip_no)+'</td><td>'+esc(x.carrier_name)+'</td><td>'+esc(x.driver_name)+'</td><td>'+esc(x.driver_phone)+'</td><td>'+esc(x.vehicle_no)+'</td><td>'+esc(x.warehouse_name)+'</td><td>'+Number(x.freight_cost_usd||0).toFixed(2)+'</td></tr>',7);
  }
  if(id==='warehouses'){
   const d=await easternApiRequest('/v1/stock/by-warehouse');
-  rowsInto('stock-table-body',d.data,x=>`<tr><td>${esc(x.item_name_ar)}</td><td>${esc(x.warehouse_name)}</td><td>${Number(x.quantity_on_hand_base||0).toLocaleString('en-US')}</td><td>${esc(x.base_unit_code)}</td><td>${Number(x.average_cost_usd_per_base_unit||0).toFixed(2)}</td><td>${Number(x.inventory_value_usd||0).toFixed(2)}</td></tr>`,6);
+  rowsInto('stock-table-body',d.data,x=>'<tr><td>'+esc(x.item_name_ar)+'</td><td>'+esc(x.variant_name_ar)+'</td><td>'+esc(x.warehouse_name)+'</td><td>'+Number(x.quantity_on_hand_base||0).toLocaleString('en-US')+'</td><td>'+esc(x.base_unit_code)+'</td><td>'+Number(x.average_cost_usd_per_base_unit||0).toFixed(2)+'</td><td>'+Number(x.inventory_value_usd||0).toFixed(2)+'</td></tr>',7);
  }
  if(id==='accounts'){
   const d=await easternApiRequest('/v1/accounts');
-  document.getElementById('accounts-tree').innerHTML=d.data.map(x=>`<div class="tree-row" style="padding-right:${(Number(x.level_no)-1)*16}px"><span>${esc(x.code)} - ${esc(x.name_ar)}</span><span class="tag">${x.is_postable?'قابل للترحيل':'تجميعي'}</span></div>`).join('');
+  document.getElementById('accounts-tree').innerHTML=d.data.map(x=>'<div class="tree-row" style="padding-right:'+((Number(x.level_no)-1)*16)+'px"><span>'+esc(x.code)+' - '+esc(x.name_ar)+'</span><span class="tag">'+(x.is_postable?'قابل للترحيل':'تجميعي')+'</span></div>').join('');
  }
  if(id==='cash'){
-  const d=await easternApiRequest('/v1/cash-accounts');
-  rowsInto('cash-table-body',d.data,x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name_ar)}</td><td>${esc(x.channel)}</td><td>${esc(x.currency_code)}</td><td>${Number(x.balance_usd||0).toFixed(2)}</td></tr>`,5);
+  const pair=await Promise.all([easternApiRequest('/v1/cash-accounts'),easternApiRequest('/v1/cash-vouchers'),easternApiRequest('/v1/counterparties'),easternApiRequest('/v1/accounts')]);
+  rowsInto('cash-table-body',pair[0].data,x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name_ar)+'</td><td>'+esc(x.channel)+'</td><td>'+esc(x.currency_code)+'</td><td>'+Number(x.balance_usd||0).toFixed(2)+'</td></tr>',5);
+  rowsInto('cash-vouchers-body',pair[1].data,x=>'<tr><td>'+esc(x.voucher_no)+'</td><td>'+(x.voucher_type==='RECEIPT'?'قبض':'دفع')+'</td><td>'+esc(x.voucher_date)+'</td><td>'+esc(x.cash_account_name)+'</td><td>'+esc(x.party_name||'-')+'</td><td>'+Number(x.total_amount_currency||0).toFixed(2)+'</td><td>'+esc(x.currency_code)+'</td><td>'+esc(x.status)+'</td></tr>',8);
+  await fillSimpleSelect('voucher-cash-account',pair[0].data,'اختر الصندوق / البنك',x=>x.name_ar+' ('+x.currency_code+')');
+  await fillSimpleSelect('voucher-party',pair[2].data,'الطرف (اختياري)',x=>x.name_ar);
+  await fillSimpleSelect('voucher-offset-account',pair[3].data.filter(x=>x.is_postable),'الحساب المقابل',x=>x.code+' - '+x.name_ar);
  }
+ if(id==='packaging')await loadPackagingSetup();
  if(id==='reports'){
   const d=await easternApiRequest('/v1/reports/trial-balance');
-  rowsInto('trial-balance-body',d.data,x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name_ar)}</td><td>${Number(x.debit_usd||0).toFixed(2)}</td><td>${Number(x.credit_usd||0).toFixed(2)}</td><td>${Number(x.balance_usd||0).toFixed(2)}</td></tr>`,5);
+  rowsInto('trial-balance-body',d.data,x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name_ar)+'</td><td>'+Number(x.debit_usd||0).toFixed(2)+'</td><td>'+Number(x.credit_usd||0).toFixed(2)+'</td><td>'+Number(x.balance_usd||0).toFixed(2)+'</td></tr>',5);
  }
  if(id==='backup'){
   const d=await easternApiRequest('/v1/backup-runs');
-  rowsInto('backup-table-body',d.data,x=>`<tr><td>${esc(x.started_at)}</td><td>${esc(x.destination)}</td><td>${x.encrypted?'نعم':'لا'}</td><td>${esc(x.checksum_sha256||'-')}</td><td>${esc(x.status)}</td></tr>`,5);
+  rowsInto('backup-table-body',d.data,x=>'<tr><td>'+esc(x.started_at)+'</td><td>'+esc(x.destination)+'</td><td>'+(x.encrypted?'نعم':'لا')+'</td><td>'+esc(x.checksum_sha256||'-')+'</td><td>'+esc(x.status)+'</td></tr>',5);
  }
 }
 window.loadApiPage=loadApiPage;
+
 nav.forEach(n=>n.addEventListener('click',()=>show(n.dataset.page)));
 const capturePage=new URLSearchParams(location.search).get('capture');
 if(capturePage && pages.some(p=>p.id===capturePage)) show(capturePage);
