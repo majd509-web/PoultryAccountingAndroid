@@ -90,7 +90,35 @@ async function handle(req) {
   permission(user,"SHIPMENT_CREATE");const b=await bodyOf(req);if(!b.shipment_no||!b.display_name||!b.direction||!b.shipment_date||!b.currency_code||!b.exchange_rate)return fail("رقم الشحنة واسمها واتجاهها وتاريخها وعملتها وسعر الصرف مطلوبة");
   const r=await query("INSERT INTO shipments(shipment_no,display_name,direction,shipment_date,currency_code,exchange_rate,supplier_id,customer_id,vessel_name,port_name,customs_declaration_no,declared_quantity_tonnes,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *",[b.shipment_no,b.display_name,b.direction,b.shipment_date,b.currency_code,b.exchange_rate,b.supplier_id||null,b.customer_id||null,b.vessel_name||null,b.port_name||null,b.customs_declaration_no||null,n(b.declared_quantity_tonnes),user.id]);await audit(user.id,"CREATE","SHIPMENT",r[0].id,{shipment_no:b.shipment_no});return json(r[0],201);
  }
+
+ if(method==="POST"&&path==="/v1/purchases"){
+  permission(user,"PURCHASE_CREATE");const b=await bodyOf(req);
+  if(!b.document_no||!b.document_date||!b.supplier_id||!b.warehouse_id||!b.currency_code||!b.exchange_rate||!Array.isArray(b.lines)||!b.lines.length)return fail("بيانات فاتورة الشراء والمستودع وبنود المواد مطلوبة");
+  const totalsCurrency=Number(b.subtotal_currency??b.lines.reduce((a,x)=>a+Number(x.line_total_currency||0),0));
+  const totalsUsd=Number(b.subtotal_usd??b.lines.reduce((a,x)=>a+Number(x.line_total_usd||0),0));
+  const doc=await db.begin(async tx=>{
+   const rows=await tx.unsafe("INSERT INTO purchase_documents(document_no,document_date,supplier_id,shipment_id,warehouse_id,currency_code,exchange_rate,status,subtotal_currency,subtotal_usd,created_by,notes) VALUES($1,$2,$3,$4,$5,$6,$7,'DRAFT',$8,$9,$10,$11) RETURNING *",[b.document_no,b.document_date,b.supplier_id,b.shipment_id||null,b.warehouse_id,b.currency_code,b.exchange_rate,totalsCurrency,totalsUsd,user.id,b.notes||null]);
+   for(const line of b.lines)await tx.unsafe("INSERT INTO purchase_lines(document_id,item_id,quantity,entered_quantity,entered_unit_code,unit_price_currency,line_total_currency,line_total_usd) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[rows[0].id,line.item_id,line.quantity,line.entered_quantity,line.entered_unit_code,line.unit_price_currency,line.line_total_currency,line.line_total_usd]);
+   return rows[0];
+  });
+  await audit(user.id,"CREATE","PURCHASE",doc.id,{document_no:b.document_no,lines:b.lines.length});return json(doc,201);
+ }
  if(method==="GET"&&path==="/v1/purchases") return json({data:await query("SELECT d.*,p.name_ar AS supplier_name,w.name_ar AS warehouse_name FROM purchase_documents d JOIN counterparties p ON p.id=d.supplier_id LEFT JOIN warehouses w ON w.id=d.warehouse_id ORDER BY d.document_date DESC,d.created_at DESC LIMIT 500")});
+
+ if(method==="POST"&&path==="/v1/sales"){
+  permission(user,"SALES_CREATE");const b=await bodyOf(req);
+  if(!b.document_no||!b.document_date||!b.customer_id||!b.sale_channel||!b.currency_code||!b.exchange_rate||!Array.isArray(b.lines)||!b.lines.length)return fail("بيانات فاتورة البيع وبنود المواد مطلوبة");
+  if(b.sale_channel==="WAREHOUSE"&&!b.warehouse_id)return fail("حدد مستودع الصرف");
+  if(b.sale_channel==="VESSEL"&&!b.shipment_id)return fail("حدد الشحنة التي ستباع من ظهرها");
+  const totalsCurrency=Number(b.subtotal_currency??b.lines.reduce((a,x)=>a+Number(x.line_total_currency||0),0));
+  const totalsUsd=Number(b.subtotal_usd??b.lines.reduce((a,x)=>a+Number(x.line_total_usd||0),0));
+  const doc=await db.begin(async tx=>{
+   const rows=await tx.unsafe("INSERT INTO sales_documents(document_no,document_date,customer_id,shipment_id,sale_channel,warehouse_id,currency_code,exchange_rate,status,subtotal_currency,subtotal_usd,created_by,notes) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'DRAFT',$9,$10,$11,$12) RETURNING *",[b.document_no,b.document_date,b.customer_id,b.shipment_id||null,b.sale_channel,b.warehouse_id||null,b.currency_code,b.exchange_rate,totalsCurrency,totalsUsd,user.id,b.notes||null]);
+   for(const line of b.lines)await tx.unsafe("INSERT INTO sales_lines(document_id,item_id,shipment_item_id,quantity,entered_quantity,entered_unit_code,unit_price_currency,line_total_currency,line_total_usd,cost_of_goods_usd,stock_variant_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10)",[rows[0].id,line.item_id,line.shipment_item_id||null,line.quantity,line.entered_quantity,line.entered_unit_code,line.unit_price_currency,line.line_total_currency,line.line_total_usd,line.stock_variant_id||null]);
+   return rows[0];
+  });
+  await audit(user.id,"CREATE","SALE",doc.id,{document_no:b.document_no,lines:b.lines.length});return json(doc,201);
+ }
  if(method==="GET"&&path==="/v1/sales") return json({data:await query("SELECT d.*,p.name_ar AS customer_name,w.name_ar AS warehouse_name FROM sales_documents d JOIN counterparties p ON p.id=d.customer_id LEFT JOIN warehouses w ON w.id=d.warehouse_id ORDER BY d.document_date DESC,d.created_at DESC LIMIT 500")});
  if(method==="GET"&&path==="/v1/transport") return json({data:await query("SELECT t.*,c.name_ar AS carrier_name,w.name_ar AS warehouse_name FROM transport_trips t LEFT JOIN counterparties c ON c.id=t.carrier_id LEFT JOIN warehouses w ON w.id=t.destination_warehouse_id ORDER BY t.trip_date DESC,t.trip_no DESC LIMIT 500")});
  if(method==="GET"&&path==="/v1/cash-accounts") return json({data:await query("SELECT ca.id,ca.code,ca.name_ar,ca.currency_code,ca.channel,ca.is_active,COALESCE(sum(jl.debit_usd-jl.credit_usd) FILTER(WHERE je.status='POSTED'),0)::numeric(20,2) AS balance_usd FROM cash_accounts ca LEFT JOIN journal_lines jl ON jl.account_id=ca.account_id LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id GROUP BY ca.id ORDER BY ca.code")});
