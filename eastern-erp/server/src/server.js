@@ -125,6 +125,82 @@ app.post("/v1/shipments",{preHandler:[requireAuth,requirePermission("SHIPMENT_CR
   await pool.query("INSERT INTO audit_log(user_id,action,entity_type,entity_id,after_data) VALUES($1,'CREATE','SHIPMENT',$2,$3)",[request.user.sub,rows[0].id,JSON.stringify({shipment_no:b.shipment_no})]);
   return reply.code(201).send(rows[0]);
 });
+app.get("/v1/purchases",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query(`
+    SELECT d.*,p.name_ar AS supplier_name,w.name_ar AS warehouse_name
+    FROM purchase_documents d JOIN counterparties p ON p.id=d.supplier_id
+    LEFT JOIN warehouses w ON w.id=d.warehouse_id
+    ORDER BY d.document_date DESC,d.created_at DESC LIMIT 500
+  `);
+  return {data:rows};
+});
+app.get("/v1/sales",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query(`
+    SELECT d.*,p.name_ar AS customer_name,w.name_ar AS warehouse_name
+    FROM sales_documents d JOIN counterparties p ON p.id=d.customer_id
+    LEFT JOIN warehouses w ON w.id=d.warehouse_id
+    ORDER BY d.document_date DESC,d.created_at DESC LIMIT 500
+  `);
+  return {data:rows};
+});
+app.get("/v1/transport",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query(`
+    SELECT t.*,c.name_ar AS carrier_name,w.name_ar AS warehouse_name
+    FROM transport_trips t LEFT JOIN counterparties c ON c.id=t.carrier_id
+    LEFT JOIN warehouses w ON w.id=t.destination_warehouse_id
+    ORDER BY t.trip_date DESC,t.trip_no DESC LIMIT 500
+  `);
+  return {data:rows};
+});
+app.get("/v1/cash-accounts",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query(`
+    SELECT ca.id,ca.code,ca.name_ar,ca.currency_code,ca.channel,ca.is_active,
+      COALESCE(sum(jl.debit_usd-jl.credit_usd) FILTER(WHERE je.status='POSTED'),0)::numeric(20,2) AS balance_usd
+    FROM cash_accounts ca LEFT JOIN journal_lines jl ON jl.account_id=ca.account_id
+    LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id
+    GROUP BY ca.id ORDER BY ca.code
+  `);
+  return {data:rows};
+});
+app.get("/v1/advances",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query(`
+    SELECT a.*,p.name_ar AS party_name,c.name_ar AS cash_account_name
+    FROM advances a JOIN counterparties p ON p.id=a.party_id
+    JOIN cash_accounts c ON c.id=a.cash_account_id
+    ORDER BY a.advance_date DESC,a.advance_no DESC LIMIT 500
+  `);
+  return {data:rows};
+});
+app.get("/v1/expenses",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query(`
+    SELECT e.*,a.name_ar AS expense_account_name,c.name_ar AS cash_account_name,p.name_ar AS party_name
+    FROM expense_documents e JOIN accounts a ON a.id=e.expense_account_id
+    JOIN cash_accounts c ON c.id=e.paid_from_cash_account_id
+    LEFT JOIN counterparties p ON p.id=e.party_id
+    ORDER BY e.expense_date DESC,e.expense_no DESC LIMIT 500
+  `);
+  return {data:rows};
+});
+app.get("/v1/backup-runs",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT id,started_at,completed_at,destination,encrypted,status,checksum_sha256,object_reference FROM backup_runs ORDER BY started_at DESC LIMIT 100");
+  return {data:rows};
+});
+app.get("/v1/journals",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query("SELECT id,entry_no,entry_date,source_type,description,status,posted_at FROM journal_entries ORDER BY entry_date DESC,entry_no DESC LIMIT 500");
+  return {data:rows};
+});
+app.get("/v1/dashboard/summary",{preHandler:requireAuth},async request=>{
+  const {rows}=await pool.query(`
+    SELECT
+      (SELECT count(*) FROM shipments WHERE status NOT IN ('CLOSED','CANCELLED'))::int AS active_shipments,
+      (SELECT count(*) FROM items WHERE is_active=true)::int AS active_items,
+      (SELECT count(*) FROM warehouses WHERE is_active=true)::int AS active_warehouses,
+      (SELECT count(*) FROM sales_documents WHERE status='POSTED')::int AS posted_sales,
+      (SELECT COALESCE(sum(quantity_on_hand_base),0) FROM eastern_stock_by_warehouse)::numeric(24,4) AS stock_quantity_base,
+      (SELECT COALESCE(sum(inventory_value_usd),0) FROM eastern_stock_by_warehouse)::numeric(20,2) AS stock_value_usd
+  `);
+  return rows[0];
+});
 app.get("/v1/stock/by-warehouse",{preHandler:requireAuth},async request=>{
   const {rows}=await pool.query("SELECT * FROM eastern_stock_by_warehouse ORDER BY warehouse_name,item_name_ar");
   return {data:rows};
