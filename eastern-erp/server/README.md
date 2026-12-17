@@ -31,4 +31,4 @@ The Fastify Node service in `src/server.js` is used by GitHub Actions for repeat
 
 ## Deployment and tests
 
-The production database is PostgreSQL 17.12. All public business tables have RLS enabled, and direct table privileges are revoked from `anon` and `authenticated`. The CI workflow rebuilds migrations 001–020 on a clean PostgreSQL instance, exercises packaging/voucher accounting, tests the local API, and checks the deployed Edge API health and bootstrap protection.
+The production database is PostgreSQL 17.12. All public business tables have RLS enabled, and direct table privileges are revoked from `anon` and `authenticated`. The CI workflow rebuilds migrations 001–021 on a clean PostgreSQL instance, exercises packaging/voucher accounting, tests the local API, and checks the deployed Edge API health and bootstrap protection.
