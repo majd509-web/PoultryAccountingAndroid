@@ -52,6 +52,28 @@ paths:
                   refresh_token: { type: string }
                   expires_in: { type: integer }
         '401': { description: Invalid credentials }
+  /auth/bootstrap-admin:
+    post:
+      tags: [Authentication]
+      security: []
+      operationId: bootstrapFirstAdministrator
+      description: One-time first-run setup. It is rejected after the first user is created or the one-time setup code is consumed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [setup_code, username, display_name_ar, password]
+              properties:
+                setup_code: { type: string, minLength: 32 }
+                username: { type: string, minLength: 3, maxLength: 80 }
+                display_name_ar: { type: string, minLength: 2, maxLength: 120 }
+                password: { type: string, minLength: 12 }
+      responses:
+        '201': { description: First administrator created with all permissions }
+        '403': { description: Invalid or already consumed setup code }
+        '409': { description: Administrator bootstrap is already closed }
   /auth/refresh:
     post:
       tags: [Authentication]
