@@ -5,9 +5,9 @@ info:
   description: >
     Contract for the central API used by Android now and Windows later.
     Posting endpoints must execute their database operation and journal creation
-    in one PostgreSQL transaction. This file is a contract, not a deployed API.
+    in one PostgreSQL transaction. The deployed Android API uses PostgreSQL and server-side JWT permission checks.
 servers:
-  - url: https://api.example.invalid/v1
+  - url: https://qsoiiiuoubxhmgiehykv.supabase.co/functions/v1/eastern-api/v1
     description: Placeholder only; replace after infrastructure deployment.
 security:
   - bearerAuth: []
