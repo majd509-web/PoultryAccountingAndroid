@@ -95,3 +95,11 @@ The SQL functions are database-side posting primitives, not yet exposed through 
 - Acceptance cases are documented in `tests/item_catalog_stock_alerts_acceptance.md`.
 
 **Verification boundary:** these are migration definitions and test cases. They have not yet been executed against a live PostgreSQL instance; production notifications still require the authenticated API and client notification delivery.
+
+
+## Purchase and sales line units
+
+- Migration 008 preserves the operator-entered quantity and unit on every purchase and sales line, while keeping `quantity` normalized to the item's canonical stock unit.
+- Prices remain per entered unit and line totals remain in document currency. The same canonical quantity is used by stock costing and sale posting.
+- New mass items automatically receive KG/TONNE conversion records. Each item can choose its own default purchase and sales entry units from enabled conversions.
+- Acceptance cases include TONNE and KG entries, unit conversion, item unit validation and preservation of original entered values.
