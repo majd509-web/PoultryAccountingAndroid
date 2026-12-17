@@ -165,5 +165,5 @@ BEGIN
   RETURN v_entry_id;
 END $$;
 REVOKE EXECUTE ON FUNCTION public.eastern_post_stock_movement_variant(uuid,character varying,date,uuid,uuid,text,numeric,character varying,numeric,text,uuid,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.eastern_post_stock_movement_variant(uuid,character varying,date,uuid,uuid,text,numeric,character varying,text,uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.eastern_post_stock_movement_variant(uuid,character varying,date,uuid,uuid,text,numeric,character varying,numeric,text,uuid,text) TO service_role;
 COMMIT;
