@@ -1,4 +1,4 @@
-# الشرقية — نظام الاستيراد والتصدير والمحاسبة
+# الشرقية للاستيراد والتصدير — نظام ERP
 
 **تنفيذ وإشراف: الأستاذ مجد السعيد**  
 **الهاتف: 0952442472**
@@ -103,3 +103,20 @@ The SQL functions are database-side posting primitives, not yet exposed through 
 - Prices remain per entered unit and line totals remain in document currency. The same canonical quantity is used by stock costing and sale posting.
 - New mass items automatically receive KG/TONNE conversion records. Each item can choose its own default purchase and sales entry units from enabled conversions.
 - Acceptance cases include TONNE and KG entries, unit conversion, item unit validation and preservation of original entered values.
+
+## Branding and Android launcher
+
+- The Android application label is `الشرقية للاستيراد والتصدير`.
+- A custom navy/gold maritime trade icon is defined in `easternapp/src/main/res/drawable/ic_eastern_launcher.xml`; the SVG source is `brand/eastern_launcher_icon.svg`.
+- The same emblem is used in the Arabic RTL prototype header.
+
+## Controlled reset and disaster recovery
+
+- Migration 009 provides a permission-gated transactional reset of operational records. It requires an active authorized user, exact typed confirmation, a reason and a completed encrypted backup with a valid SHA-256 checksum.
+- The reset preserves item and account master data, users and roles, warehouses, counterparties, alert rules, backup history and audit history. It records the deleted-row counts and backup reference in the audit log.
+- The reset function is SECURITY INVOKER and EXECUTE is revoked from PUBLIC. The deployment must grant execution only to the trusted API database role after authorization is configured.
+- The UI will not pretend to reset or back up data while the server connection is absent. The Android app must call the authenticated API; no client-side direct deletion is allowed.
+- Backup and restore endpoints are defined in the API contract, but real encrypted backups, cloud storage, KMS, scheduler and isolated restore are not operational until infrastructure is deployed.
+- See `operations/backup_and_restore_design.md` and `tests/controlled_reset_backup_restore_acceptance.md`.
+
+**Important:** this repository contains the Android UI shell, SQL migration definitions and API contract. It does not yet contain a deployed production PostgreSQL service or a working backup/restore service.
