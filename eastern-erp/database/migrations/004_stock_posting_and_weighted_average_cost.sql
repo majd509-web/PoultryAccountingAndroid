@@ -175,7 +175,7 @@ CREATE OR REPLACE FUNCTION eastern_transfer_stock(
   p_quantity numeric,
   p_unit_code varchar,
   p_notes text DEFAULT NULL
-) RETURNS uuid LANGUAGE plpgsql AS $
+) RETURNS uuid LANGUAGE plpgsql AS $$
 DECLARE
   v_transfer_id uuid;
   v_out_id uuid;
@@ -224,7 +224,7 @@ BEGIN
   );
 
   RETURN v_transfer_id;
-END $;
+END $$;
 
 COMMENT ON FUNCTION eastern_transfer_stock IS
 'Atomically transfers stock between warehouses at the exact source carrying value; both movements and transfer document roll back together on any failure.';
