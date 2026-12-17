@@ -300,7 +300,10 @@ app.get("/v1/cash-vouchers",{preHandler:requireAuth},async request=>{
  LEFT JOIN counterparties p ON p.id=v.party_id ORDER BY v.voucher_date DESC,v.voucher_no DESC LIMIT 500`);
  return {data:rows};
 });
-app.post("/v1/cash-vouchers",{preHandler:[requireAuth,requirePermission("CASH_VOUCHER_VIEW")]},async(request,reply)=>{
+app.post("/v1/cash-vouchers",{preHandler:[requireAuth,async(request,reply)=>{
+ const code=request.body?.voucher_type==="RECEIPT"?"CASH_RECEIPT_CREATE":"CASH_PAYMENT_CREATE";
+ return requirePermission(code)(request,reply);
+}]},async(request,reply)=>{
  const b=request.body||{};
  if(!b.voucher_no||!["RECEIPT","PAYMENT"].includes(b.voucher_type)||!b.voucher_date||!b.cash_account_id||!b.currency_code||!b.exchange_rate||!Array.isArray(b.lines)||!b.lines.length)
   return reply.code(400).send({error:"VALIDATION",message:"بيانات سند القبض أو الدفع والحسابات مطلوبة"});
