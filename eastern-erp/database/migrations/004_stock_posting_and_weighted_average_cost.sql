@@ -12,6 +12,10 @@ ALTER TABLE inventory_movements
 CREATE INDEX IF NOT EXISTS inventory_movements_item_warehouse_date_idx
   ON inventory_movements(item_id,warehouse_id,movement_date,created_at);
 
+CREATE UNIQUE INDEX IF NOT EXISTS inventory_transfer_movement_once_idx
+  ON inventory_movements(source_id,movement_type)
+  WHERE source_type='INVENTORY_TRANSFER';
+
 -- Existing rows remain as legacy history. New postings must be created through the function below.
 CREATE OR REPLACE FUNCTION eastern_guard_inventory_movement()
 RETURNS trigger LANGUAGE plpgsql AS $$
@@ -87,7 +91,11 @@ BEGIN
     IF NEW.movement_type='TRANSFER_IN' AND NEW.source_type='INVENTORY_TRANSFER' THEN
       SELECT total_cost_usd,unit_cost_usd
         INTO NEW.total_cost_usd,NEW.unit_cost_usd
-      FROM inventory_transfers WHERE id=NEW.source_id;
+      FROM inventory_transfers
+      WHERE id=NEW.source_id
+        AND item_id=NEW.item_id
+        AND to_warehouse_id=NEW.warehouse_id
+        AND quantity=NEW.quantity_in;
       IF NOT FOUND THEN RAISE EXCEPTION 'Transfer valuation source not found'; END IF;
     ELSE
       NEW.total_cost_usd := round(NEW.quantity_in * NEW.unit_cost_usd,2);
@@ -183,8 +191,8 @@ BEGIN
   v_qty := round(eastern_convert_item_quantity(p_item_id,p_quantity,p_unit_code),4);
 
   FOR v_lock IN
-    SELECT hashtextextended(p_item_id::text || ':' || wh::text,0)
-    FROM unnest(ARRAY[p_from_warehouse_id,p_to_warehouse_id]) wh
+    SELECT hashtextextended(p_item_id::text || ':' || u.warehouse_id::text,0)
+    FROM unnest(ARRAY[p_from_warehouse_id,p_to_warehouse_id]) AS u(warehouse_id)
     ORDER BY 1
   LOOP
     PERFORM pg_advisory_xact_lock(v_lock);
