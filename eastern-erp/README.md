@@ -1,136 +1,106 @@
-# الشرقية للاستيراد والتصدير — نظام ERP
+# الشرقية للاستيراد والتصدير — نظام ERP للأعمال التجارية
 
-**تنفيذ وإشراف: الأستاذ مجد السعيد**  
-**الهاتف: 0952442472**
+**اسم التطبيق:** الشرقية للاستيراد والتصدير  
+**تنفيذ وإشراف:** الأستاذ مجد السعيد  
+**الهاتف:** 0952442472
 
-هذا مشروع مستقل عن تطبيق محاسبة الفروج. التطوير يجري على فرع `eastern-trading-erp` حتى لا يؤثر على المشروع السابق.
+هذا مشروع مستقل عن تطبيق محاسبة الفروج، ويُطوّر على الفرع `eastern-trading-erp`. لا تُنقل إليه بيانات أو حركات أو منطق تشغيل تطبيق الدواجن.
 
-## المرحلة الحالية
-- نموذج واجهات عربي RTL متجاوب للهواتف والشاشات الكبيرة.
-- أقسام أولية: الرئيسية، الاستيراد، التصدير، النقل، المستودعات، شجرة الحسابات، الصناديق، التقارير، النسخ الاحتياطي، الصلاحيات.
-- أرقام الأرصدة في لوحة التحكم placeholders وليست أرقاماً مالية فعلية.
-- الأزرار المالية والنسخ الاحتياطي في هذه المرحلة شكلية؛ لم يتم ربطها بقاعدة بيانات أو Google Drive بعد.
+## البنية المنشورة حالياً
 
-## قرارات معمارية مطلوبة قبل التشغيل الحقيقي
-1. قاعدة بيانات مركزية مشتركة لكل أجهزة Android، مع واجهة قابلة للتشغيل لاحقاً على Windows.
-2. دفتر أستاذ مزدوج القيد، وفترات مالية، وترقيم مستندات، ومنع تعديل القيود المرحلة دون صلاحية.
-3. تكلفة الشحنة موزعة على المواد وفق أساس توزيع محدد وقابل للتدقيق، مع فصل البيع من ظهر السفينة عن البيع بعد التخزين.
-4. سجل مستقل للسلف وتسويتها، وعدم تسجيل السلفة كمصروف نهائي قبل تسويتها.
-5. مخزون متعدد المستودعات وحركات استلام وصرف ومناقلة وجرد.
-6. سعر صرف محفوظ مع كل مستند؛ لا يعاد تغيير أسعار الصرف التاريخية عند تحديث سعر اليوم.
-7. صلاحيات على مستوى الوظيفة والمستودع والصندوق، وسجل تدقيق.
-8. نسخ احتياطي مشفر ومجدول من قاعدة البيانات المركزية، مع اختبار الاستعادة وتكامل Google Drive عبر تفويض آمن.
+- **قاعدة البيانات:** PostgreSQL 17.12 على Supabase، مشروع `eastern-trading-erp`، منطقة `eu-west-1`.
+- **معرّف مشروع Supabase:** `qsoiiiuoubxhmgiehykv`.
+- **واجهة API المنشورة:** `https://qsoiiiuoubxhmgiehykv.supabase.co/functions/v1/eastern-api`.
+- **تطبيق Android:** وحدة مستقلة `easternapp/`، معرّف التطبيق `com.eastern.trading`.
+- **الواجهة:** عربية RTL، كحلي ملكي وذهبي، وتضم أقسام الاستيراد والتصدير والمخزون والتغليف والصناديق والتقارير.
+- **مصدر التطوير:** هذا الفرع فقط؛ لا تغيّر ملفات `main` الخاصة بمشروع الدواجن.
 
-## شجرة الحسابات
-ستُبنى كدليل هرمي برقم حساب، اسم، حساب أب، مستوى، طبيعة، تصنيف مالي، قابلية الترحيل، عملة، وحساب رقابي عند الحاجة. الأرقام الظاهرة في النموذج توضيحية فقط ولا تدّعي مطابقة نسخة محددة من الأمين أو البازار.
+## أمن قاعدة البيانات
 
-## معيار القبول
-لا تُعتبر أي وظيفة مكتملة حتى تنجح اختبارات محاسبية من الشراء والمصاريف والسلف والتوزيع والنقل والاستلام والبيع والتحصيل وإعداد التقارير، مع مطابقة القيود والأرصدة يدوياً.
+- فُعّلت Row Level Security على جميع جداول `public` وعددها 45 جدولاً عند آخر فحص.
+- سُحبت صلاحيات القراءة المباشرة من `anon` و`authenticated` على جداول الشركة.
+- اتصال الخادم بقاعدة البيانات يتم من بيئة Supabase Edge Function باستخدام `SUPABASE_DB_URL`، ولا يوضع مفتاح الخدمة أو كلمة مرور قاعدة البيانات داخل APK.
+- مفتاح توقيع جلسات API يُولّد عشوائياً ويُحفظ في جدول خاص `api_runtime_config` لا يستطيع مستخدمو التطبيق قراءته.
+- جلسات التطبيق JWT قصيرة العمر (20 دقيقة). يجب إعادة التحقق من صلاحيات المستخدم عند تطوير أي مسار جديد.
+- صلاحيات النظام من خلال الأدوار والجدول `permissions`، مع سجل تدقيق للعمليات الحساسة.
 
-## Android shell
-A separate Android module exists at `easternapp/` with application ID `com.eastern.trading`. It loads the Arabic prototype from local assets. This is a UI shell only; it is not yet a production accounting client and currently has no authenticated API connection.
+## المحاسبة العامة
 
-## Database draft
-The first PostgreSQL schema draft is at `database/schema.sql`. It defines currencies and dated rates, hierarchical accounts, counterparties, warehouses, items, shipments, shipment landed costs and allocations, cash accounts, advances, double-entry journal tables, inventory movements, transport trips, users/roles/permissions, and audit log.
+- دفتر أستاذ مزدوج القيد، مع عملة أساس USD وعملة تشغيل SYP وسعر صرف محفوظ لكل مستند.
+- شجرة حسابات هرمية عربية؛ الحساب التجميعي يجمع الأبناء، والحساب التفصيلي القابل للترحيل يستقبل القيود.
+- الأطراف: الموردون، العملاء، المخلصون، شركات النقل، السائقون، وأطراف أخرى.
+- حسابات الصناديق والبنوك والمحافظ الإلكترونية، وكشوف الأطراف والحسابات.
+- القيود المرحلة غير قابلة للتعديل المباشر؛ التصحيح يكون بقيد عكسي أو عملية تصحيح مضبوطة.
+- السلف تُحفظ كذمم حتى تتم تصفيتها، ولا تتحول تلقائياً إلى مصروف نهائي.
 
-The schema is a design baseline, not a production migration. Before production, it requires review, database constraints/triggers for balanced posting and immutability, secure authentication, tenant/company scoping, row-level authorization, and end-to-end accounting tests.
+## الاستيراد والشحنات
 
-## Progress update — accounting foundation
+- رقم شحنة داخلي واسم وصفي مستقل.
+- رقم البيان الجمركي والكمية المصرح بها بالطن.
+- البحث باسم الشحنة أو رقمها أو البيان الجمركي أو كمية الطن.
+- ربط الشحنة بالمورد والسفينة والميناء وتاريخ الشحنة.
+- تسجيل تكاليف الشحن والجمارك والتخليص والتأمين والمناولة والنقل، مع تحديد الطرف الدافع وما إذا كانت التكلفة تُرسمل على البضاعة.
+- توزيع تكاليف الوصول على بنود الشحنة وفق أساس توزيع قابل للتدقيق.
+- فصل مستحق المورد الأجنبي عن المبالغ المدفوعة للمخلص والناقل والجهات المحلية.
 
-Two additive database scripts have been added after the initial schema draft:
+## المخزون وأشكال المواد والتغليف
 
-- `database/migrations/002_operational_documents_and_posting.sql`: purchase and sales documents, advance settlements, multi-currency cash transfers, general expense documents, inter-warehouse transfers, backup-run metadata, deferred journal balancing validation, protection of posted journal entries, and a parent-account hierarchy guard.
-- `database/seeds/chart_of_accounts_template.sql`: an Arabic, multi-level starter chart for assets, liabilities, equity, revenues, cost of goods sold, expenses, company cashboxes, clearing-agent advances, carrier advances, warehouse inventory, and landed-cost categories.
+المادة الواحدة لها دليل رئيسي واحد، ويمكن أن يكون لها أكثر من شكل مخزني مستقل:
 
-Important accounting boundaries:
-- The chart is a company-specific starter template, not a claim to reproduce the proprietary chart of a particular Amine or Bazaar version.
-- Landed cost must be allocated only to the shipment items that benefit from it. Costs not borne by the company must not be included in company inventory cost.
-- An advance is a balance-sheet receivable until supported costs are settled; it is not expensed merely because cash was handed over.
-- The vessel-sale route and warehouse-sale route are distinct. Inland delivery cost is included only when the company bears it and the accounting policy classifies it as inventory/sale cost.
-- The database scripts have been committed but have NOT yet been applied to a live PostgreSQL server or validated by executing a full accounting integration test. Do not treat them as production-ready.
+- **دوكما (BULK):** الشكل الافتراضي للمادة.
+- **مكيس / معبأ (PACKAGED):** شكل مخزني مستقل، ويمكن تعريف أكثر من حجم تعبئة مثل كيس 25 كغ أو 50 كغ.
+- كل شكل له كمية ومتوسط تكلفة وقيمة مخزون منفصلة حسب المستودع.
+- سند التغليف يخصم الكمية من شكل الدوكما ويضيف الكمية المكافئة إلى الشكل المكيس.
+- تُحمّل أجور التكييس والمصاريف الإضافية على تكلفة الشكل المكيس، مع حفظ تفاصيل كل تكلفة والحساب المقابل لها.
+- يمكن أن يكون مستودع الإخراج مختلفاً عن مستودع الإدخال؛ تسجل الحركة إخراجاً من الأول وإدخالاً إلى الثاني ضمن عملية واحدة.
+- يمكن نقل الشكل المكيس بين المستودعات مع المحافظة على قيمته الدفترية.
+- مبيعات المستودع تختار الشكل المخزني، وتحتسب تكلفة البضاعة المباعة من متوسط تكلفة ذلك الشكل، لا من متوسط الدوكما.
 
+**مثال حسابي توضيحي:** إذا كان رصيد المادة 100 طن دوكما، وتم تغليف 50 طناً، يصبح الرصيد 50 طن دوكما و50 طن مكيس. إذا كانت تكلفة الدوكما 1,000 دولار/طن وأضيف 100 دولار مصاريف تغليف، فقيمة المكيس 50,100 دولار ومتوسطه 1,002 دولار/طن. المثال لشرح طريقة الحساب، وليس حركة فعلية في قاعدة الشركة.
 
-## Inventory units, valuation and movement controls
+## سندات القبض والدفع
 
-- Each item has one canonical stock unit. Mass items support KG and TONNE entry/display, with 1 TONNE = 1,000 KG. The original entered quantity and unit are retained for audit.
-- New mass items default to TONNE; legacy item units are mapped from the existing Arabic unit label. Review legacy labels before applying migration 003, especially items whose unit label was blank or inaccurate.
-- Migration 004 introduces immutable stock movements and moving weighted-average costing for issues. Outgoing quantities are checked under an item/warehouse transaction lock; negative stock is rejected.
-- Warehouse transfers are posted atomically through `eastern_transfer_stock`, preserving the exact carrying value between warehouses.
-- The valuation view derives quantity and value from posted movements. Sales posting still must connect its stock issue and journal entry in one server transaction before the end-to-end inventory/GL reconciliation is considered complete.
+- سند قبض أو سند دفع مرتبط بصندوق أو بنك أو محفظة محددة.
+- تحديد العملة وسعر الصرف والطرف المقابل والحساب المقابل.
+- يمكن أن يتوزع السند على أكثر من حساب مقابل عبر API.
+- سند القبض: مدين الصندوق ودائن الحساب/الطرف المقابل.
+- سند الدفع: مدين الحساب/الطرف المقابل ودائن الصندوق.
+- يُنشأ القيد المحاسبي ويُرحّل داخل دالة PostgreSQL واحدة مع السند.
 
-### Migration and verification status
+## النقل والمستودعات
 
-- `database/migrations/003_stock_units_and_valuation.sql`: unit dictionary, item-specific unit conversion, and inventory valuation view.
-- `database/migrations/004_stock_posting_and_weighted_average_cost.sql`: controlled movement posting, moving weighted-average issue cost, negative-stock prevention, movement immutability, and atomic inter-warehouse transfer.
-- Acceptance scenarios: `tests/stock_units_and_valuation_acceptance.md` and `tests/inventory_weighted_average_and_transfer_acceptance.md`.
-- These SQL files have been committed and statically reviewed for key structural conditions. They have NOT yet been executed against PostgreSQL; no claim is made that database integration tests or a production APK build have passed.
+- مستودعات متعددة.
+- تسجيل شركة النقل والسائق والهاتف ورقم المركبة والمستودع المستلم وأجرة النقل.
+- مناقلات مخزون تحفظ تكلفة المخزون.
+- أشكال الدوكما والمكيس تبقى منفصلة في الجرد والتكلفة.
 
+## التصفير والنسخ الاحتياطي
 
-## Sales posting and vessel inventory foundation
+- وظيفة التصفير موجودة على مستوى قاعدة البيانات وتتطلب صلاحية `RESET_OPERATIONAL_DATA` وعبارة تأكيد وسبباً ونسخة احتياطية مشفرة مكتملة ذات SHA-256.
+- التصفير مصمم لحذف الحركات التشغيلية فقط مع إبقاء دليل الحسابات والمواد والأطراف والمستودعات والمستخدمين وسجل التدقيق وسجل النسخ.
+- **لا تستخدم التصفير في قاعدة الشركة قبل تشغيل خدمة النسخ الاحتياطي والاستعادة واختبار استرجاع حقيقي.**
+- خدمة النسخ الاحتياطي المشفر، التخزين الخارجي، الجدولة اليومية/الأسبوعية، واختبار الاستعادة ما زالت أعمالاً منفصلة غير مكتملة. وجود جدول `backup_runs` لا يعني أن ملفات النسخ تُنشأ فعلياً.
 
-- Migration 005 adds an atomic warehouse-sale posting function. It creates the stock issue using the weighted-average cost engine, writes the sales-line COGS, posts customer/revenue/COGS/inventory journal lines, marks the document posted, and writes an audit record in one database transaction.
-- Migration 006 adds a separate on-vessel inventory movement ledger. Shipment items can be received in partial lots at supplier value plus capitalizable costs allocated to that shipment item. Vessel sales must identify the exact shipment item and post against its remaining quantity and carrying value.
-- Warehouse and vessel sale channels are intentionally separate because on-vessel goods are not yet assigned to a physical warehouse.
-- Acceptance arithmetic and rollback expectations are documented in `tests/sales_posting_end_to_end_acceptance.md`.
+## الترحيلات والإصدارات
 
-### Important implementation boundary
+ترحيلات قاعدة البيانات محفوظة كملفات متتابعة في `database/migrations/`. تشمل الترحيلات الحالية المخزون والتكلفة المتوسطة والبيع والشراء والشحنات والتغليف وسندات القبض والدفع والأمان. عند إضافة ميزة جديدة، تُضاف Migration جديدة برقم تالٍ ولا تُعدّل الترحيلات المنشورة لتغيير تاريخ القاعدة.
 
-The SQL functions are database-side posting primitives, not yet exposed through an authenticated production API. No live PostgreSQL server has been provisioned or connected in this repository, and these migrations have not been executed. Therefore no claim is made that live posting, database backup/restore, Google Drive, or production authentication is operational. Those require a managed PostgreSQL deployment, a server API, secret configuration, storage credentials, and a tested restore environment.
+الترحيلات 001–019 نُفذت على مشروع Supabase الحالي. وتُعاد تهيئتها في بيئة PostgreSQL مؤقتة ضمن GitHub Actions لاختبار قابلية إعادة البناء من الصفر. نتيجة الاختبار النهائية الحالية تُتابع من صفحة Actions:
+https://github.com/majd509-web/PoultryAccountingAndroid/actions
 
+## حدود الإنجاز التي يجب عدم إخفائها
 
-## Central API and disaster-recovery contract
+- نشر Edge Function لا يساوي اجتياز كل اختبارات التشغيل؛ يجب نجاح فحص الصحة واختبارات PostgreSQL وAPI.
+- حساب مدير الشركة لم يُنشأ بعد؛ إنشاء المدير يتطلب تعيين كلمة مرور قوية من صاحب الشركة عبر إجراء `create-admin`، ولا تُحفظ كلمة المرور في المستودع أو داخل التطبيق.
+- بيانات الحركات التجريبية تُنشأ في PostgreSQL مؤقت ضمن CI وتُلغى بعد الاختبار؛ لا تُخلط مع بيانات الشركة الحقيقية.
+- لا يُعلن عن APK نهائي إلا بعد اكتمال بناء Android ووجود Artifact قابل للتنزيل.
+- لا تُنشأ ملفات تعريفية أو تعليمات PDF بصور توصف بأنها صور فعلية قبل توفر نسخة Android مبنية وواجهات تم تشغيلها والتقاطها فعلياً.
+- Google Drive والنسخ والاستعادة والإشعارات الفورية، وكذلك نسخة Windows، ما زالت خارج نطاق الإنجاز المكتمل حالياً.
 
-- `api/openapi.yaml` defines the intended central API contract for authentication, master data, shipments, inventory, sales posting, accounting reports and backup operations. The server URL is deliberately a placeholder until deployment.
-- `operations/backup_and_restore_design.md` defines encrypted database backup, off-site storage, checksum verification, isolated restore drills and privileged production cutover controls.
-- These are implementation contracts and operational requirements, not claims that an API, database host, object-storage bucket or backup scheduler has been deployed.
+## روابط المشروع
 
-
-## Item catalogue, named shipments and stock controls
-
-- Migration 007 adds a human-readable `shipments.display_name` separate from the unique shipment number.
-- The item master is extended with category, barcode, description, manufacturer, default purchase/sales units and fractional-quantity policy. The same item IDs are intended to be reused in purchases, sales, shipments, counts and transfers.
-- `eastern_stock_by_warehouse` provides a full active item-by-warehouse grid, including zero-stock combinations, quantity, average cost and carrying value. `eastern_stock_source_options` ranks candidate warehouses by ability to fulfill a requested quantity and reports shortfalls; `eastern_stock_reorder_status` shows effective per-warehouse reorder thresholds and replenishment quantities.
-- `stock_alert_rules` supports a global item threshold or a warehouse-specific threshold. A specific warehouse rule takes precedence; disabling it suppresses that warehouse's alert without deleting its threshold. Crossing below the threshold creates an auditable event.
-- `eastern_preview_sales_margin` estimates below-cost sales before posting. The database posting guard recalculates from actual posted COGS, records a warning, and can optionally block below-cost sales through `sales_pricing_settings`. Default policy warns without blocking.
-- Acceptance cases are documented in `tests/item_catalog_stock_alerts_acceptance.md`.
-
-**Verification boundary:** these are migration definitions and test cases. They have not yet been executed against a live PostgreSQL instance; production notifications still require the authenticated API and client notification delivery.
-
-
-## Purchase and sales line units
-
-- Migration 008 preserves the operator-entered quantity and unit on every purchase and sales line, while keeping `quantity` normalized to the item's canonical stock unit.
-- Prices remain per entered unit and line totals remain in document currency. The same canonical quantity is used by stock costing and sale posting.
-- New mass items automatically receive KG/TONNE conversion records. Each item can choose its own default purchase and sales entry units from enabled conversions.
-- Acceptance cases include TONNE and KG entries, unit conversion, item unit validation and preservation of original entered values.
-
-## Branding and Android launcher
-
-- The Android application label is `الشرقية للاستيراد والتصدير`.
-- A custom navy/gold maritime trade icon is defined in `easternapp/src/main/res/drawable/ic_eastern_launcher.xml`; the SVG source is `brand/eastern_launcher_icon.svg`.
-- The same emblem is used in the Arabic RTL prototype header.
-
-## Controlled reset and disaster recovery
-
-- Migration 009 provides a permission-gated transactional reset of operational records. It requires an active authorized user, exact typed confirmation, a reason and a completed encrypted backup with a valid SHA-256 checksum.
-- The reset preserves item and account master data, users and roles, warehouses, counterparties, alert rules, backup history and audit history. It records the deleted-row counts and backup reference in the audit log.
-- The reset function is SECURITY INVOKER and EXECUTE is revoked from PUBLIC. The deployment must grant execution only to the trusted API database role after authorization is configured.
-- The UI will not pretend to reset or back up data while the server connection is absent. The Android app must call the authenticated API; no client-side direct deletion is allowed.
-- Backup and restore endpoints are defined in the API contract, but real encrypted backups, cloud storage, KMS, scheduler and isolated restore are not operational until infrastructure is deployed.
-- See `operations/backup_and_restore_design.md` and `tests/controlled_reset_backup_restore_acceptance.md`.
-
-**Important:** this repository contains the Android UI shell, SQL migration definitions and API contract. It does not yet contain a deployed production PostgreSQL service or a working backup/restore service.
-
-## PostgreSQL API and demo validation
-
-- `server/` contains the Node.js 22 + Fastify API, PostgreSQL connection pool, JWT login, permission checks, migration runner and admin bootstrap.
-- `docker-compose.yml` provides a local PostgreSQL 16 + API environment for development.
-- Migrations are applied in numeric order from the base schema through migration 012, including the landed-cost allocation functions and shipment profitability views.
-- `scripts/seed-demo.js` creates an isolated training dataset for automated testing only: import, landed cost, vessel receipt/sale, warehouse purchase/receipt/sale, transfer, transport, advance, expense and multi-currency cash transfer.
-- `scripts/verify-demo.js` checks warehouse and vessel stock valuation and posted journal balance.
-- The PostgreSQL CI workflow runs the migrations and API authentication tests against an ephemeral PostgreSQL 16 service. It does not create a persistent company database.
-- The Android screenshot workflow launches the APK in an emulator, connects to the isolated API, logs in with a CI-only user and captures real screen images populated from the training database. Those images are clearly training data, not company records.
-
-## Accounting design note — vessel inventory
-
-Migration 011 adds a dedicated vessel inventory control account to each item, defaulting to chart account 11302. Warehouse inventory remains in account 11301. Vessel-sale posting credits the vessel control account, not the warehouse account.
+- [فرع التطوير](https://github.com/majd509-web/PoultryAccountingAndroid/tree/eastern-trading-erp)
+- [واجهة Android](https://github.com/majd509-web/PoultryAccountingAndroid/blob/eastern-trading-erp/eastern-erp/prototype/index.html)
+- [API المنشورة في المشروع](https://github.com/majd509-web/PoultryAccountingAndroid/blob/eastern-trading-erp/eastern-erp/supabase/functions/eastern-api/index.ts)
+- [عقد API OpenAPI](https://github.com/majd509-web/PoultryAccountingAndroid/blob/eastern-trading-erp/eastern-erp/api/openapi.yaml)
+- [مخطط PostgreSQL](https://github.com/majd509-web/PoultryAccountingAndroid/blob/eastern-trading-erp/eastern-erp/database/schema.sql)
