@@ -5,6 +5,6 @@ COPY package.json package-lock.json* ./
 RUN npm install --omit=dev
 COPY src ./src
 COPY scripts ./scripts
-COPY ../database ./database
+COPY eastern-erp/database ./database
 EXPOSE 8080
 CMD ["node","src/server.js"]
