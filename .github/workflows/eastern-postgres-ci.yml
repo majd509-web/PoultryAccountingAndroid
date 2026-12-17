@@ -51,6 +51,9 @@ jobs:
       - name: Verify installed database objects
         working-directory: eastern-erp/server
         run: node scripts/smoke-test.js
+      - name: Verify RLS and packaging/voucher accounting transactions
+        working-directory: eastern-erp/server
+        run: node scripts/verify-presentation-vouchers.js
       - name: Create temporary CI administrator
         working-directory: eastern-erp/server
         run: npm run create-admin -- ciadmin "مدير الاختبار" "CI-Only-Password-12345"
@@ -88,7 +91,7 @@ jobs:
             '/v1/shipments?direction=IMPORT','/v1/shipments?direction=EXPORT',
             '/v1/items','/v1/warehouses','/v1/stock/by-warehouse',
             '/v1/purchases','/v1/sales','/v1/transport','/v1/cash-accounts',
-            '/v1/advances','/v1/expenses','/v1/backup-runs','/v1/journals',
+            '/v1/advances','/v1/expenses','/v1/backup-runs','/v1/journals','/v1/packaging','/v1/cash-vouchers',
             '/v1/reports/trial-balance','/v1/dashboard/summary'
           ];
           for (const path of endpoints) {
