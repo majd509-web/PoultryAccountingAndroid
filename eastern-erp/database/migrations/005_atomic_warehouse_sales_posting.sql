@@ -116,7 +116,7 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'Item % not found',v_line.item_id; END IF;
 
     v_movement_id := eastern_post_stock_movement(
-      v_doc.document_no || '-' || left(replace(v_line.id::text,'-',''),20),
+      'SALE-' || replace(v_line.id::text,'-',''),
       v_doc.document_date,v_line.item_id,v_doc.warehouse_id,'SALE',
       v_line.quantity,v_item.base_unit_code,NULL,'SALE_LINE',v_line.id,
       'صرف بضاعة بموجب فاتورة ' || v_doc.document_no
