@@ -4,7 +4,7 @@ import path from "node:path";
 import pg from "pg";
 const {Pool}=pg;
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSLMODE==="require"?{rejectUnauthorized:true}:undefined});
-const root=path.resolve(process.cwd(),"../database");
+const root=process.env.DATABASE_DIR || path.resolve(process.cwd(),"../database");
 try {
   await pool.query("SELECT 1");
   await pool.query("CREATE TABLE IF NOT EXISTS eastern_schema_migrations(version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now(), sha256 text NOT NULL)");
