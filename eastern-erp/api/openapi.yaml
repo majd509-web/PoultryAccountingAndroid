@@ -1,0 +1,307 @@
+openapi: 3.1.0
+info:
+  title: Eastern Trading ERP API
+  version: 1.0.0
+  description: >
+    Contract for the central API used by Android now and Windows later.
+    Posting endpoints must execute their database operation and journal creation
+    in one PostgreSQL transaction. This file is a contract, not a deployed API.
+servers:
+  - url: https://api.example.invalid/v1
+    description: Placeholder only; replace after infrastructure deployment.
+security:
+  - bearerAuth: []
+tags:
+  - name: Authentication
+  - name: Master Data
+  - name: Shipments
+  - name: Inventory
+  - name: Sales
+  - name: Accounting
+  - name: Reports
+  - name: Backups
+paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      security: []
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, device_id]
+              properties:
+                username: { type: string, minLength: 1, maxLength: 80 }
+                password: { type: string, minLength: 1 }
+                device_id: { type: string, minLength: 8, maxLength: 128 }
+                device_label: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, refresh_token, expires_in]
+                properties:
+                  access_token: { type: string }
+                  refresh_token: { type: string }
+                  expires_in: { type: integer }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      security: []
+      operationId: refreshSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token, device_id]
+              properties:
+                refresh_token: { type: string }
+                device_id: { type: string }
+      responses:
+        '200': { description: Rotated session tokens }
+        '401': { description: Invalid or revoked refresh token }
+  /me:
+    get:
+      tags: [Authentication]
+      operationId: getCurrentUser
+      responses:
+        '200': { description: User, roles, permissions and registered devices }
+  /items:
+    get:
+      tags: [Master Data]
+      operationId: listItems
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: Paginated items with base unit and enabled conversions }
+    post:
+      tags: [Master Data]
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, name_ar, base_unit_code, inventory_account_id, cogs_account_id, revenue_account_id]
+              properties:
+                sku: { type: string }
+                name_ar: { type: string }
+                base_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
+                inventory_account_id: { type: string, format: uuid }
+                cogs_account_id: { type: string, format: uuid }
+                revenue_account_id: { type: string, format: uuid }
+      responses:
+        '201': { description: Item created }
+  /warehouses:
+    get:
+      tags: [Master Data]
+      operationId: listWarehouses
+      responses:
+        '200': { description: All active warehouses, paginated }
+    post:
+      tags: [Master Data]
+      operationId: createWarehouse
+      responses:
+        '201': { description: Warehouse created }
+  /shipments:
+    get:
+      tags: [Shipments]
+      operationId: listShipments
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - name: direction
+          in: query
+          schema: { type: string, enum: [IMPORT, EXPORT] }
+      responses:
+        '200': { description: Paginated shipment headers and totals }
+    post:
+      tags: [Shipments]
+      operationId: createShipment
+      responses:
+        '201': { description: Draft shipment created }
+  /shipments/{shipmentId}/costs:
+    post:
+      tags: [Shipments]
+      operationId: addShipmentCost
+      parameters:
+        - $ref: '#/components/parameters/ShipmentId'
+      responses:
+        '201': { description: Shipment cost recorded with payer and capitalization policy }
+  /shipments/{shipmentId}/allocate-costs:
+    post:
+      tags: [Shipments]
+      operationId: allocateLandedCosts
+      parameters:
+        - $ref: '#/components/parameters/ShipmentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { description: Deterministic cost allocation result and reconciliation totals }
+        '409': { description: Costs are not fully allocatable or shipment is already posted }
+  /shipments/items/{shipmentItemId}/receive-vessel:
+    post:
+      tags: [Shipments, Inventory]
+      operationId: receiveShipmentItemOnVessel
+      parameters:
+        - name: shipmentItemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Vessel receipt movement created at landed cost }
+        '409': { description: Over-receipt or landed costs not fully allocated }
+  /inventory/balances:
+    get:
+      tags: [Inventory]
+      operationId: getInventoryBalances
+      parameters:
+        - name: warehouse_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: item_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: unit
+          in: query
+          schema: { type: string, enum: [BASE, KG, TONNE] }
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Quantity and carrying value by item and warehouse }
+  /inventory/transfers:
+    post:
+      tags: [Inventory]
+      operationId: transferInventory
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': { description: Atomic warehouse transfer at source carrying value }
+        '409': { description: Insufficient stock or invalid destination }
+  /sales:
+    post:
+      tags: [Sales]
+      operationId: createSalesDraft
+      responses:
+        '201': { description: Draft sale; channel must be VESSEL or WAREHOUSE }
+    get:
+      tags: [Sales]
+      operationId: listSales
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Paginated sales documents }
+  /sales/{salesId}/post:
+    post:
+      tags: [Sales]
+      operationId: postSales
+      parameters:
+        - name: salesId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Posted sale, stock movement, COGS and balanced journal entry
+        '409': { description: Insufficient stock, invalid shipment reference or already posted }
+  /journal-entries:
+    get:
+      tags: [Accounting]
+      operationId: listJournalEntries
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Paginated posted and draft journal entries }
+  /reports/trial-balance:
+    get:
+      tags: [Reports]
+      operationId: getTrialBalance
+      parameters:
+        - name: as_of
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: Trial balance in USD base currency and selected transaction currency views }
+  /reports/profit-loss:
+    get:
+      tags: [Reports]
+      operationId: getProfitAndLoss
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: Accrual-basis profit and loss report }
+  /admin/backups:
+    get:
+      tags: [Backups]
+      operationId: listBackups
+      responses:
+        '200': { description: Backup catalogue, checksums, encryption and verification status }
+    post:
+      tags: [Backups]
+      operationId: requestBackup
+      responses:
+        '202': { description: Asynchronous encrypted backup job accepted }
+  /admin/backups/{backupId}/verify:
+    post:
+      tags: [Backups]
+      operationId: verifyBackup
+      parameters:
+        - name: backupId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202': { description: Integrity and isolated restore test queued }
+  /admin/backups/{backupId}/restore:
+    post:
+      tags: [Backups]
+      operationId: restoreBackup
+      parameters:
+        - name: backupId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202': { description: Restore request accepted after explicit privileged confirmation }
+        '409': { description: Backup not verified or restore target not isolated }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 128 }
+    ShipmentId:
+      name: shipmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
