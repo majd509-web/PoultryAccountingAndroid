@@ -164,9 +164,21 @@ jobs:
               test -s "eastern-ui-screenshots/$page.png"
               echo "Captured $page ($(wc -c < "eastern-ui-screenshots/$page.png") bytes)"
             done
+      - name: Build Arabic PDFs using captured Android screenshots
+        run: |
+          python3 -m pip install --quiet reportlab arabic-reshaper python-bidi
+          python3 eastern-erp/docs/build_android_pdfs.py
+          pdfinfo "eastern-pdf-output/تعريف عن تطبيق الشرقية للاستيراد والتصدير للاندرويد.pdf" | grep -E 'Pages:|Page size:|File size:'
+          pdfinfo "eastern-pdf-output/تعليمات على تطبيق الشرقية للاستيراد والتصدير بنظام Android.pdf" | grep -E 'Pages:|Page size:|File size:'
       - name: Upload real Android UI screenshots
         uses: actions/upload-artifact@v4
         with:
           name: EasternTrading-Android-UI-Screenshots
           path: eastern-ui-screenshots/*.png
+          if-no-files-found: error
+      - name: Upload Arabic company profile and user guide PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasternTrading-Arabic-PDF-Documents
+          path: eastern-pdf-output/*.pdf
           if-no-files-found: error
