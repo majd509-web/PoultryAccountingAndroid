@@ -287,4 +287,67 @@ WHERE i.is_active=true AND w.is_active=true;
 COMMENT ON VIEW eastern_stock_by_warehouse IS
 'Complete active item-by-warehouse grid, including zero balances, with quantity, moving average cost and carrying value.';
 
+
+-- Stock-source suggestions for sales and replenishment. The client can sort by
+-- can_fulfill first, then available quantity, without guessing stock balances.
+CREATE OR REPLACE FUNCTION eastern_stock_source_options(
+  p_item_id uuid,
+  p_requested_quantity numeric,
+  p_unit_code varchar
+) RETURNS TABLE(
+  warehouse_id uuid,
+  warehouse_code varchar,
+  warehouse_name_ar varchar,
+  available_quantity_base numeric,
+  average_cost_usd_per_base_unit numeric,
+  inventory_value_usd numeric,
+  requested_quantity_base numeric,
+  can_fulfill boolean,
+  shortfall_quantity_base numeric
+) LANGUAGE plpgsql STABLE AS $$
+DECLARE
+  v_requested numeric(24,4);
+BEGIN
+  IF p_requested_quantity IS NULL OR p_requested_quantity<=0 THEN
+    RAISE EXCEPTION 'Requested quantity must be greater than zero';
+  END IF;
+  v_requested:=round(eastern_convert_item_quantity(p_item_id,p_requested_quantity,p_unit_code),4);
+
+  RETURN QUERY
+  SELECT s.warehouse_id,s.warehouse_code,s.warehouse_name,
+    s.quantity_on_hand_base,s.average_cost_usd_per_base_unit,s.inventory_value_usd,
+    v_requested,(s.quantity_on_hand_base>=v_requested),
+    greatest(v_requested-s.quantity_on_hand_base,0)
+  FROM eastern_stock_by_warehouse s
+  WHERE s.item_id=p_item_id
+  ORDER BY (s.quantity_on_hand_base>=v_requested) DESC,
+    s.quantity_on_hand_base DESC,s.warehouse_name;
+END $$;
+
+-- Effective threshold by item and warehouse. A warehouse-specific rule wins;
+-- otherwise the global item rule is inherited.
+CREATE OR REPLACE VIEW eastern_stock_reorder_status AS
+SELECT
+  s.item_id,s.sku,s.item_name_ar,s.warehouse_id,s.warehouse_code,s.warehouse_name,
+  s.quantity_on_hand_base,
+  r.minimum_quantity_base,
+  COALESCE(r.is_enabled,false) AS alert_enabled,
+  COALESCE(r.notify_below_minimum,false) AS notify_below_minimum,
+  CASE WHEN r.id IS NULL THEN false
+       ELSE r.is_enabled AND r.notify_below_minimum
+         AND s.quantity_on_hand_base<r.minimum_quantity_base
+  END AS is_below_minimum,
+  CASE WHEN r.id IS NULL THEN 0
+       ELSE greatest(r.minimum_quantity_base-s.quantity_on_hand_base,0)
+  END AS replenishment_quantity_base
+FROM eastern_stock_by_warehouse s
+LEFT JOIN LATERAL (
+  SELECT rule.*
+  FROM stock_alert_rules rule
+  WHERE rule.item_id=s.item_id
+    AND (rule.warehouse_id=s.warehouse_id OR rule.warehouse_id IS NULL)
+  ORDER BY (rule.warehouse_id IS NOT NULL) DESC
+  LIMIT 1
+) r ON true;
+
 COMMIT;
