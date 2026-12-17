@@ -100,6 +100,12 @@ paths:
                 sku: { type: string }
                 name_ar: { type: string }
                 base_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
+                category_id: { type: string, format: uuid }
+                barcode: { type: string, maxLength: 100 }
+                description: { type: string }
+                manufacturer: { type: string, maxLength: 160 }
+                default_purchase_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
+                default_sales_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
                 inventory_account_id: { type: string, format: uuid }
                 cogs_account_id: { type: string, format: uuid }
                 revenue_account_id: { type: string, format: uuid }
@@ -130,8 +136,26 @@ paths:
     post:
       tags: [Shipments]
       operationId: createShipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shipment_no, display_name, direction, shipment_date, currency_code, exchange_rate]
+              properties:
+                shipment_no: { type: string, maxLength: 60 }
+                display_name: { type: string, maxLength: 180 }
+                direction: { type: string, enum: [IMPORT, EXPORT] }
+                shipment_date: { type: string, format: date }
+                currency_code: { type: string, enum: [USD, SYP] }
+                exchange_rate: { type: number, exclusiveMinimum: 0 }
+                supplier_id: { type: string, format: uuid }
+                customer_id: { type: string, format: uuid }
+                vessel_name: { type: string }
+                port_name: { type: string }
       responses:
-        '201': { description: Draft shipment created }
+        '201': { description: Draft shipment created with its custom display name }
   /shipments/{shipmentId}/costs:
     post:
       tags: [Shipments]
@@ -180,6 +204,62 @@ paths:
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200': { description: Quantity and carrying value by item and warehouse }
+  /inventory/stock-source-options:
+    get:
+      tags: [Inventory]
+      operationId: getStockSourceOptions
+      parameters:
+        - name: item_id
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: requested_quantity
+          in: query
+          required: true
+          schema: { type: number, exclusiveMinimum: 0 }
+        - name: unit_code
+          in: query
+          required: true
+          schema: { type: string, enum: [KG, TONNE, UNIT] }
+      responses:
+        '200': { description: Candidate warehouses ranked by full-quantity availability, with stock, average cost and shortfall }
+  /inventory/reorder-status:
+    get:
+      tags: [Inventory]
+      operationId: getReorderStatus
+      parameters:
+        - name: warehouse_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: below_minimum_only
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200': { description: Item quantities versus effective global or warehouse-specific minimum thresholds }
+  /inventory/stock-alert-rules:
+    get:
+      tags: [Inventory]
+      operationId: listStockAlertRules
+      responses:
+        '200': { description: Stock alert thresholds and enabled/disabled state }
+    put:
+      tags: [Inventory]
+      operationId: upsertStockAlertRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_id, minimum_quantity_base, is_enabled]
+              properties:
+                item_id: { type: string, format: uuid }
+                warehouse_id: { type: string, format: uuid, nullable: true }
+                minimum_quantity_base: { type: number, minimum: 0 }
+                is_enabled: { type: boolean }
+                notify_below_minimum: { type: boolean, default: true }
+      responses:
+        '200': { description: Rule saved; disabling preserves the threshold for later reactivation }
   /inventory/transfers:
     post:
       tags: [Inventory]
@@ -189,6 +269,45 @@ paths:
       responses:
         '201': { description: Atomic warehouse transfer at source carrying value }
         '409': { description: Insufficient stock or invalid destination }
+  /purchases:
+    get:
+      tags: [Accounting]
+      operationId: listPurchases
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Paginated purchase documents with item lines and entered units }
+    post:
+      tags: [Accounting]
+      operationId: createPurchaseDraft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document_no, document_date, supplier_id, currency_code, exchange_rate, lines]
+              properties:
+                document_no: { type: string }
+                document_date: { type: string, format: date }
+                supplier_id: { type: string, format: uuid }
+                shipment_id: { type: string, format: uuid }
+                warehouse_id: { type: string, format: uuid }
+                currency_code: { type: string, enum: [USD, SYP] }
+                exchange_rate: { type: number, exclusiveMinimum: 0 }
+                lines:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [item_id, entered_quantity, entered_unit_code, unit_price_currency]
+                    properties:
+                      item_id: { type: string, format: uuid }
+                      entered_quantity: { type: number, exclusiveMinimum: 0 }
+                      entered_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
+                      unit_price_currency: { type: number, minimum: 0 }
+      responses:
+        '201': { description: Draft purchase with canonical stock quantity and original entered unit preserved }
   /sales:
     post:
       tags: [Sales]
@@ -202,6 +321,38 @@ paths:
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200': { description: Paginated sales documents }
+  /sales/{salesId}/margin-preview:
+    get:
+      tags: [Sales]
+      operationId: previewSalesMargin
+      parameters:
+        - name: salesId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Per-line estimated cost, available quantity, below-cost warning and expected loss before posting }
+  /admin/settings/sales-pricing:
+    get:
+      tags: [Sales]
+      operationId: getSalesPricingPolicy
+      responses:
+        '200': { description: Below-cost warning and optional blocking policy }
+    put:
+      tags: [Sales]
+      operationId: updateSalesPricingPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [warn_below_cost, block_below_cost]
+              properties:
+                warn_below_cost: { type: boolean }
+                block_below_cost: { type: boolean }
+      responses:
+        '200': { description: Company below-cost policy updated with audit trail }
   /sales/{salesId}/post:
     post:
       tags: [Sales]
