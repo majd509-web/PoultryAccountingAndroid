@@ -1,30 +1,11 @@
--- Eastern Trading ERP: landed-cost allocation and shipment gross-margin engine.
--- PostgreSQL 14+. This is a reviewed design draft; execute only after schema integration tests.
--- All source documents retain original currency/rate; allocation and stock valuation are in USD base currency.
-
-CREATE TABLE IF NOT EXISTS shipment_cost_allocation_rules (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  shipment_cost_id uuid NOT NULL REFERENCES shipment_costs(id) ON DELETE RESTRICT,
-  basis text NOT NULL CHECK (basis IN ('VALUE','WEIGHT','QUANTITY','VOLUME','MANUAL')),
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS shipment_cost_allocations (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  shipment_cost_id uuid NOT NULL REFERENCES shipment_costs(id) ON DELETE RESTRICT,
-  shipment_item_id uuid NOT NULL REFERENCES shipment_items(id) ON DELETE RESTRICT,
-  basis text NOT NULL CHECK (basis IN ('VALUE','WEIGHT','QUANTITY','VOLUME','MANUAL')),
-  basis_amount numeric(20,6) NOT NULL CHECK (basis_amount >= 0),
-  basis_total numeric(20,6) NOT NULL CHECK (basis_total > 0),
-  allocated_amount_usd numeric(20,2) NOT NULL CHECK (allocated_amount_usd >= 0),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE(shipment_cost_id, shipment_item_id)
-);
+-- Eastern Trading ERP: landed-cost allocation and shipment profitability.
+-- PostgreSQL 14+. Depends on database/schema.sql and migrations/002_operational_documents_and_posting.sql.
+-- USD is the functional currency. This script uses the exact columns in the current base schema.
 
 CREATE TABLE IF NOT EXISTS shipment_item_valuation (
   shipment_item_id uuid PRIMARY KEY REFERENCES shipment_items(id) ON DELETE RESTRICT,
   purchase_cost_usd numeric(20,2) NOT NULL DEFAULT 0 CHECK(purchase_cost_usd >= 0),
-  landed_cost_usd numeric(20,2) NOT NULL DEFAULT 0 CHECK(landed_cost_usd >= 0),
+  capitalized_landed_cost_usd numeric(20,2) NOT NULL DEFAULT 0 CHECK(capitalized_landed_cost_usd >= 0),
   quantity_received numeric(20,4) NOT NULL DEFAULT 0 CHECK(quantity_received >= 0),
   quantity_sold_vessel numeric(20,4) NOT NULL DEFAULT 0 CHECK(quantity_sold_vessel >= 0),
   quantity_in_warehouses numeric(20,4) NOT NULL DEFAULT 0 CHECK(quantity_in_warehouses >= 0),
@@ -48,6 +29,8 @@ CREATE TABLE IF NOT EXISTS shipment_cost_payer_settlements (
   notes text
 );
 
+-- Allocate one capitalizable shipment cost to all items using value or quantity.
+-- Rounding remainder is assigned to the final item so allocated totals equal the source cost.
 CREATE OR REPLACE FUNCTION eastern_allocate_shipment_cost(
   p_cost_id uuid,
   p_basis text
@@ -59,61 +42,40 @@ DECLARE
 BEGIN
   SELECT * INTO v_cost FROM shipment_costs WHERE id=p_cost_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Shipment cost not found'; END IF;
-  IF p_basis NOT IN ('VALUE','WEIGHT','QUANTITY','VOLUME','MANUAL') THEN
-    RAISE EXCEPTION 'Unsupported allocation basis';
+  IF NOT v_cost.is_capitalizable THEN
+    RAISE EXCEPTION 'This cost is not marked as capitalizable';
+  END IF;
+  IF p_basis NOT IN ('VALUE','QUANTITY') THEN
+    RAISE EXCEPTION 'Supported allocation bases are VALUE and QUANTITY';
+  END IF;
+  IF EXISTS (SELECT 1 FROM shipment_cost_allocations WHERE shipment_cost_id=p_cost_id) THEN
+    RAISE EXCEPTION 'Cost already allocated; reverse it through an approved workflow first';
   END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM shipment_cost_allocations
-    WHERE shipment_cost_id=p_cost_id
-  ) THEN
-    RAISE EXCEPTION 'Cost already allocated; reverse allocation before recalculation';
-  END IF;
+  SELECT sum(CASE p_basis
+    WHEN 'VALUE' THEN line_value_usd
+    WHEN 'QUANTITY' THEN quantity
+  END)
+  INTO v_total_basis
+  FROM shipment_items WHERE shipment_id=v_cost.shipment_id;
 
-  SELECT sum(
-    CASE p_basis
-      WHEN 'VALUE' THEN si.purchase_total_usd
-      WHEN 'WEIGHT' THEN si.gross_weight
-      WHEN 'QUANTITY' THEN si.quantity
-      WHEN 'VOLUME' THEN si.volume_m3
-      ELSE NULL
-    END
-  ) INTO v_total_basis
-  FROM shipment_items si
-  WHERE si.shipment_id=v_cost.shipment_id;
-
-  IF p_basis='MANUAL' THEN
-    RAISE EXCEPTION 'Manual allocation requires explicit reviewed allocation rows';
-  END IF;
   IF COALESCE(v_total_basis,0) <= 0 THEN
-    RAISE EXCEPTION 'Allocation basis total must be positive';
+    RAISE EXCEPTION 'Shipment allocation basis total must be positive';
   END IF;
 
   INSERT INTO shipment_cost_allocations(
-    shipment_cost_id,shipment_item_id,basis,basis_amount,basis_total,allocated_amount_usd
+    shipment_cost_id,shipment_item_id,allocation_basis,allocated_amount_usd
   )
   SELECT p_cost_id,si.id,p_basis,
-    CASE p_basis
-      WHEN 'VALUE' THEN si.purchase_total_usd
-      WHEN 'WEIGHT' THEN si.gross_weight
-      WHEN 'QUANTITY' THEN si.quantity
-      WHEN 'VOLUME' THEN si.volume_m3
-    END,
-    v_total_basis,
     round(v_cost.amount_usd *
-      (CASE p_basis
-        WHEN 'VALUE' THEN si.purchase_total_usd
-        WHEN 'WEIGHT' THEN si.gross_weight
-        WHEN 'QUANTITY' THEN si.quantity
-        WHEN 'VOLUME' THEN si.volume_m3
-      END) / v_total_basis,2)
+      (CASE p_basis WHEN 'VALUE' THEN si.line_value_usd WHEN 'QUANTITY' THEN si.quantity END)
+      / v_total_basis,2)
   FROM shipment_items si
   WHERE si.shipment_id=v_cost.shipment_id;
 
   GET DIAGNOSTICS v_rows=ROW_COUNT;
   IF v_rows=0 THEN RAISE EXCEPTION 'Shipment has no items'; END IF;
 
-  -- Assign rounding remainder to the last row deterministically so allocations equal the exact cost.
   WITH ordered AS (
     SELECT id,row_number() OVER(ORDER BY shipment_item_id DESC) rn,
       sum(allocated_amount_usd) OVER() allocated_sum
@@ -128,26 +90,49 @@ BEGIN
   RETURN v_rows;
 END $$;
 
+-- Aggregations are isolated in subqueries to avoid multiplying shipment costs by sales-line joins.
 CREATE OR REPLACE VIEW eastern_shipment_profit_summary AS
-SELECT
-  s.id shipment_id,
-  s.shipment_no,
-  COALESCE(sum(si.purchase_total_usd),0) purchase_cost_usd,
-  COALESCE(sum(sc.amount_usd) FILTER (WHERE sc.paid_by_company),0) company_landed_cost_usd,
-  COALESCE(sum(sl.line_total_usd) FILTER (WHERE sd.sale_channel='VESSEL'),0) vessel_sales_usd,
-  COALESCE(sum(sl.cost_of_goods_usd) FILTER (WHERE sd.sale_channel='VESSEL'),0) vessel_cogs_usd,
-  COALESCE(sum(sl.line_total_usd) FILTER (WHERE sd.sale_channel='WAREHOUSE'),0) warehouse_sales_usd,
-  COALESCE(sum(sl.cost_of_goods_usd) FILTER (WHERE sd.sale_channel='WAREHOUSE'),0) warehouse_cogs_usd,
-  COALESCE(sum(sl.line_total_usd),0) total_sales_usd,
-  COALESCE(sum(sl.line_total_usd)-sum(sl.cost_of_goods_usd),0) gross_profit_usd
+WITH item_totals AS (
+  SELECT shipment_id, sum(line_value_usd) purchase_cost_usd
+  FROM shipment_items GROUP BY shipment_id
+),
+cost_totals AS (
+  SELECT shipment_id,
+    sum(amount_usd) FILTER (WHERE is_capitalizable) capitalizable_costs_usd,
+    sum(amount_usd) FILTER (WHERE NOT is_capitalizable) period_expenses_usd
+  FROM shipment_costs GROUP BY shipment_id
+),
+sales_totals AS (
+  SELECT sd.shipment_id,
+    sum(sl.line_total_usd) total_sales_usd,
+    sum(sl.cost_of_goods_usd) total_cogs_usd,
+    sum(sl.line_total_usd) FILTER (WHERE sd.sale_channel='VESSEL') vessel_sales_usd,
+    sum(sl.cost_of_goods_usd) FILTER (WHERE sd.sale_channel='VESSEL') vessel_cogs_usd,
+    sum(sl.line_total_usd) FILTER (WHERE sd.sale_channel='WAREHOUSE') warehouse_sales_usd,
+    sum(sl.cost_of_goods_usd) FILTER (WHERE sd.sale_channel='WAREHOUSE') warehouse_cogs_usd
+  FROM sales_documents sd
+  JOIN sales_lines sl ON sl.document_id=sd.id
+  WHERE sd.status='POSTED'
+  GROUP BY sd.shipment_id
+)
+SELECT s.id shipment_id,s.shipment_no,
+  COALESCE(i.purchase_cost_usd,0) purchase_cost_usd,
+  COALESCE(c.capitalizable_costs_usd,0) capitalizable_costs_usd,
+  COALESCE(c.period_expenses_usd,0) period_expenses_usd,
+  COALESCE(x.vessel_sales_usd,0) vessel_sales_usd,
+  COALESCE(x.vessel_cogs_usd,0) vessel_cogs_usd,
+  COALESCE(x.warehouse_sales_usd,0) warehouse_sales_usd,
+  COALESCE(x.warehouse_cogs_usd,0) warehouse_cogs_usd,
+  COALESCE(x.total_sales_usd,0) total_sales_usd,
+  COALESCE(x.total_sales_usd,0)-COALESCE(x.total_cogs_usd,0)-COALESCE(c.period_expenses_usd,0) contribution_after_direct_period_expenses_usd
 FROM shipments s
-LEFT JOIN shipment_items si ON si.shipment_id=s.id
-LEFT JOIN shipment_costs sc ON sc.shipment_id=s.id
-LEFT JOIN sales_documents sd ON sd.shipment_id=s.id AND sd.status='POSTED'
-LEFT JOIN sales_lines sl ON sl.document_id=sd.id
-GROUP BY s.id,s.shipment_no;
+LEFT JOIN item_totals i ON i.shipment_id=s.id
+LEFT JOIN cost_totals c ON c.shipment_id=s.id
+LEFT JOIN sales_totals x ON x.shipment_id=s.id;
 
--- Important: the summary view is a reporting starting point. Before production,
--- aggregate costs and sales in separate subqueries to prevent join multiplication.
--- The posting service must create journal entries and inventory movements atomically.
--- Do not infer the payer's payment from the cost record alone: use payer settlements.
+-- Important accounting rules:
+-- 1) A cost paid by a third party on the company's behalf is a company cost only if the company is liable for it.
+-- 2) A customer-paid inland delivery charge is excluded from the seller's landed cost.
+-- 3) Advances remain receivables until matched with approved supporting costs and settlement postings.
+-- 4) The profitability view is a management summary; statutory gross profit must be derived from posted journal lines.
+-- 5) Inventory receipts, vessel sales, warehouse issues and journal posting must run atomically in the server API.
