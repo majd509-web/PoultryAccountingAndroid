@@ -104,6 +104,14 @@ try{
  }
  if(!(await client.query("SELECT 1 FROM inventory_transfers WHERE transfer_no='DEMO-TRF-001'")).rows.length)
  await client.query("SELECT eastern_transfer_stock('DEMO-TRF-001','2026-12-09',$1,$2,$3,1,'TONNE','مناقلة تدريبية')",[oil,mainWh,secWh]);
+ const packedVariant=(await client.query(`INSERT INTO item_stock_variants(item_id,variant_code,variant_name_ar,presentation_type,package_weight_kg)
+ VALUES($1,'DEMO-BAG-25','كيس تجريبي 25 كغ','PACKAGED',25)
+ ON CONFLICT(item_id,variant_code) DO UPDATE SET variant_name_ar=EXCLUDED.variant_name_ar RETURNING id`,[oil])).rows[0].id;
+ if(!(await client.query("SELECT 1 FROM packaging_operations WHERE operation_no='DEMO-PACK-001'")).rows.length)
+ await client.query(`SELECT eastern_post_packaging_operation('DEMO-PACK-001','2026-12-10',$1,
+  (SELECT id FROM item_stock_variants WHERE item_id=$1 AND is_default=true),$2,$3,$4,1,'TONNE',
+  $5::jsonb,$6,'تغليف تجريبي ونقل إلى مستودع التوزيع')`,
+ [oil,packedVariant,mainWh,secWh,JSON.stringify([{description:'أجور تكييس تجريبية',cost_type:'PACKAGING',currency_code:'USD',exchange_rate:1,amount_currency:25,amount_usd:25,offset_account_id:cashUsd}]),admin]);
 
  const trip=(await client.query(`INSERT INTO transport_trips(trip_no,shipment_id,carrier_id,driver_id,driver_name,driver_phone,vehicle_no,destination_warehouse_id,receiving_storekeeper,trip_date,freight_cost_usd,payer_party_id,notes)
  VALUES('DEMO-TRIP-001',$1,$2,$3,'سامر أحمد','009635555555','ALEP-12345',$4,'خالد أمين المستودع','2026-12-09',120,$5,'نقل تجريبي من المرفأ إلى المستودع')
@@ -132,6 +140,6 @@ try{
  ],admin);
  await client.query("UPDATE cash_transfers SET journal_entry_id=$2 WHERE id=$1",[transfer,cashJournal]);
  await client.query("COMMIT");
- console.log("Demo transactions seeded: import, landed costs, vessel receipt/sale, purchase, warehouse receipt/sale, transfer, transport, advance, expense, FX cash transfer.");
+ console.log("Demo transactions seeded: import, landed costs, vessel receipt/sale, purchase, warehouse receipt/sale, transfer, transport, bulk-to-packaged conversion, advance, expense, FX cash transfer.");
 }catch(e){await client.query("ROLLBACK");console.error(e);process.exitCode=1;}
 finally{client.release();await pool.end();}
