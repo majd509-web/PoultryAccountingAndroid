@@ -51,3 +51,31 @@ jobs:
       - name: Verify installed database objects
         working-directory: eastern-erp/server
         run: node scripts/smoke-test.js
+      - name: Create temporary CI administrator
+        working-directory: eastern-erp/server
+        run: npm run create-admin -- ciadmin "مدير الاختبار" "CI-Only-Password-12345"
+      - name: Start API and verify authenticated endpoints
+        working-directory: eastern-erp/server
+        run: |
+          node src/server.js > /tmp/eastern-api.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health >/tmp/eastern-health.json; then break; fi
+            sleep 2
+          done
+          node --input-type=module <<'NODE'
+          const health = await (await fetch('http://127.0.0.1:8080/health')).json();
+          if (health.status !== 'ok' || health.database !== 'connected') throw new Error('API health check failed');
+          const login = await fetch('http://127.0.0.1:8080/v1/auth/login', {
+            method:'POST', headers:{'content-type':'application/json'},
+            body:JSON.stringify({username:'ciadmin',password:'CI-Only-Password-12345',device_id:'github-actions-ci-device'})
+          });
+          if (!login.ok) throw new Error('Login failed: '+await login.text());
+          const session = await login.json();
+          const me = await fetch('http://127.0.0.1:8080/v1/me',{headers:{authorization:'Bearer '+session.access_token}});
+          if (!me.ok) throw new Error('Authenticated /me failed');
+          const accounts = await fetch('http://127.0.0.1:8080/v1/accounts',{headers:{authorization:'Bearer '+session.access_token}});
+          if (!accounts.ok || !(await accounts.json()).data.length) throw new Error('Account tree endpoint failed');
+          console.log('PASS: PostgreSQL health, login, JWT authentication, account tree API');
+          NODE
