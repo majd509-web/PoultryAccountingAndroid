@@ -160,7 +160,7 @@ async function loadApiPage(id){
  if(!easternAccessToken)return;
  if(id==='home'){
   const d=await easternApiRequest('/v1/dashboard/summary');
-  const vals=[d.active_shipments,d.stock_value_usd+' USD',d.active_cash_accounts,d.net_profit_usd+' USD'];
+  const vals=[d.active_shipments,d.stock_value_usd+' USD',d.active_items,d.posted_sales];
   document.querySelectorAll('#home .tiles .tile strong').forEach((el,i)=>el.textContent=vals[i]??'—');
  }
  if(id==='imports'){
