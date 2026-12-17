@@ -76,3 +76,10 @@ Important accounting boundaries:
 ### Important implementation boundary
 
 The SQL functions are database-side posting primitives, not yet exposed through an authenticated production API. No live PostgreSQL server has been provisioned or connected in this repository, and these migrations have not been executed. Therefore no claim is made that live posting, database backup/restore, Google Drive, or production authentication is operational. Those require a managed PostgreSQL deployment, a server API, secret configuration, storage credentials, and a tested restore environment.
+
+
+## Central API and disaster-recovery contract
+
+- `api/openapi.yaml` defines the intended central API contract for authentication, master data, shipments, inventory, sales posting, accounting reports and backup operations. The server URL is deliberately a placeholder until deployment.
+- `operations/backup_and_restore_design.md` defines encrypted database backup, off-site storage, checksum verification, isolated restore drills and privileged production cutover controls.
+- These are implementation contracts and operational requirements, not claims that an API, database host, object-storage bucket or backup scheduler has been deployed.
