@@ -204,7 +204,7 @@ BEGIN
     INSERT INTO vessel_inventory_movements(
       movement_no,movement_date,shipment_item_id,item_id,movement_type,
       quantity_in,quantity_out,unit_cost_usd,total_cost_usd,source_type,source_id
-    ) VALUES(v_doc.document_no||'-'||left(replace(v_line.id::text,'-',''),20),
+    ) VALUES('VESSEL-SALE-'||replace(v_line.id::text,'-',''),
       v_doc.document_date,v_line.shipment_item_id,v_line.item_id,'SALE',
       0,v_line.quantity,0,0,'VESSEL_SALE_LINE',v_line.id)
     RETURNING id INTO v_move_id;
