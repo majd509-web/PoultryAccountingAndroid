@@ -89,7 +89,7 @@ The SQL functions are database-side posting primitives, not yet exposed through 
 
 - Migration 007 adds a human-readable `shipments.display_name` separate from the unique shipment number.
 - The item master is extended with category, barcode, description, manufacturer, default purchase/sales units and fractional-quantity policy. The same item IDs are intended to be reused in purchases, sales, shipments, counts and transfers.
-- `eastern_stock_by_warehouse` provides a full active item-by-warehouse grid, including zero-stock combinations, quantity, average cost and carrying value.
+- `eastern_stock_by_warehouse` provides a full active item-by-warehouse grid, including zero-stock combinations, quantity, average cost and carrying value. `eastern_stock_source_options` ranks candidate warehouses by ability to fulfill a requested quantity and reports shortfalls; `eastern_stock_reorder_status` shows effective per-warehouse reorder thresholds and replenishment quantities.
 - `stock_alert_rules` supports a global item threshold or a warehouse-specific threshold. A specific warehouse rule takes precedence; disabling it suppresses that warehouse's alert without deleting its threshold. Crossing below the threshold creates an auditable event.
 - `eastern_preview_sales_margin` estimates below-cost sales before posting. The database posting guard recalculates from actual posted COGS, records a warning, and can optionally block below-cost sales through `sales_pricing_settings`. Default policy warns without blocking.
 - Acceptance cases are documented in `tests/item_catalog_stock_alerts_acceptance.md`.
