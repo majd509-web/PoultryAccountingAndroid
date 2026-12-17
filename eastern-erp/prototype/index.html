@@ -95,12 +95,27 @@ document.getElementById('packaging-variant-form')?.addEventListener('submit',asy
  e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const item=b.item_id;delete b.item_id;b.package_weight_kg=Number(b.package_weight_kg);
  try{await easternApiRequest('/v1/items/'+encodeURIComponent(item)+'/stock-variants',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadPackagingSetup();document.getElementById('packaging-item').value=item;await loadPackagingVariants();alert('تمت إضافة شكل التعبئة.');}catch(err){alert(err.message);}
 });
+document.getElementById('add-packaging-cost')?.addEventListener('click',()=>{
+ const host=document.getElementById('packaging-cost-lines');const row=document.createElement('div');row.className='packaging-cost-row';
+ row.innerHTML='<input data-cost-description placeholder="بيان المصروف"><input data-cost-amount type="number" min="0" step="0.01" value="0" placeholder="المبلغ"><select data-cost-currency><option value="USD">USD</option><option value="SYP">SYP</option></select><input data-cost-rate type="number" min="0.0001" step="0.0001" value="1" placeholder="سعر الصرف"><select data-cost-offset-account><option value="">الحساب المقابل / الصندوق</option></select><select data-cost-party><option value="">الطرف (اختياري)</option></select><button type="button" class="btn danger remove-packaging-cost">حذف</button>';
+ host.appendChild(row);loadPackagingSetup().catch(err=>console.error(err));
+});
+document.getElementById('packaging-cost-lines')?.addEventListener('click',e=>{
+ if(e.target.classList.contains('remove-packaging-cost')){const rows=document.querySelectorAll('.packaging-cost-row');if(rows.length>1)e.target.closest('.packaging-cost-row').remove();}
+});
 document.getElementById('packaging-form')?.addEventListener('submit',async e=>{
- e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const amount=Number(b.amount_currency||0);
- b.quantity=Number(b.quantity);b.exchange_rate=Number(b.exchange_rate);
- b.costs=amount>0?[{description:b.cost_description||'تكلفة تغليف إضافية',cost_type:'PACKAGING',currency_code:b.currency_code,exchange_rate:b.exchange_rate,amount_currency:amount,offset_account_id:b.offset_account_id}]:[];
- for(const k of ['cost_description','amount_currency','currency_code','exchange_rate','offset_account_id'])delete b[k];
- try{await easternApiRequest('/v1/packaging',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();await loadPackagingSetup();alert('تم ترحيل سند التغليف وتحديث الجرد والتكلفة.');}catch(err){alert(err.message);}
+ e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());b.quantity=Number(b.quantity);
+ b.costs=[...document.querySelectorAll('.packaging-cost-row')].map(row=>({
+  description:row.querySelector('[data-cost-description]').value||'تكلفة تغليف إضافية',
+  cost_type:'PACKAGING',
+  currency_code:row.querySelector('[data-cost-currency]').value,
+  exchange_rate:Number(row.querySelector('[data-cost-rate]').value),
+  amount_currency:Number(row.querySelector('[data-cost-amount]').value||0),
+  offset_account_id:row.querySelector('[data-cost-offset-account]').value,
+  party_id:row.querySelector('[data-cost-party]').value||null
+ })).filter(x=>x.amount_currency>0);
+ if(b.costs.some(x=>!x.offset_account_id)){alert('حدد الحساب المقابل لكل مصروف له قيمة.');return;}
+ try{await easternApiRequest('/v1/packaging',{method:'POST',body:JSON.stringify(b)});e.currentTarget.reset();document.getElementById('packaging-cost-lines').innerHTML='';await loadPackagingSetup();alert('تم ترحيل سند التغليف وتحديث الجرد والتكلفة.');}catch(err){alert(err.message);}
 });
 document.getElementById('cash-voucher-form')?.addEventListener('submit',async e=>{
  e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget).entries());const amount=Number(b.amount_currency);
@@ -146,13 +161,14 @@ async function loadPackagingVariants(){
  if(target)target.innerHTML='<option value="">شكل الإدخال المكيس</option>'+d.data.filter(x=>x.presentation_type==='PACKAGED').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.variant_name_ar)+'</option>').join('');
 }
 async function loadPackagingSetup(){
- const results=await Promise.all([easternApiRequest('/v1/items'),easternApiRequest('/v1/warehouses'),easternApiRequest('/v1/accounts'),easternApiRequest('/v1/packaging')]);
- const items=results[0].data,wh=results[1].data,accounts=results[2].data,ops=results[3].data;
+ const results=await Promise.all([easternApiRequest('/v1/items'),easternApiRequest('/v1/warehouses'),easternApiRequest('/v1/accounts'),easternApiRequest('/v1/packaging'),easternApiRequest('/v1/counterparties')]);
+ const items=results[0].data,wh=results[1].data,accounts=results[2].data,ops=results[3].data,parties=results[4].data;
  await fillSimpleSelect('packaging-item',items,'اختر المادة',x=>x.name_ar);
  await fillSimpleSelect('packaging-variant-item',items,'اختر المادة',x=>x.name_ar);
  await fillSimpleSelect('packaging-source-warehouse',wh,'مستودع الإخراج',x=>x.name_ar);
  await fillSimpleSelect('packaging-destination-warehouse',wh,'مستودع الإدخال',x=>x.name_ar);
- await fillSimpleSelect('packaging-offset-account',accounts.filter(x=>x.is_postable),'حساب دفع التكلفة',x=>x.code+' - '+x.name_ar);
+ document.querySelectorAll('[data-cost-offset-account]').forEach(el=>{el.innerHTML='<option value="">الحساب المقابل / الصندوق</option>'+accounts.filter(x=>x.is_postable).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.code+' - '+x.name_ar)+'</option>').join('');});
+ document.querySelectorAll('[data-cost-party]').forEach(el=>{el.innerHTML='<option value="">الطرف (اختياري)</option>'+parties.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name_ar)+'</option>').join('');});
  rowsInto('packaging-table-body',ops,x=>'<tr><td>'+esc(x.operation_no)+'</td><td>'+esc(x.item_name_ar)+'</td><td>'+esc(x.source_variant_name)+'</td><td>'+esc(x.target_variant_name)+'</td><td>'+Number(x.quantity_base||0).toLocaleString('en-US')+'</td><td>'+esc(x.source_warehouse_name)+'</td><td>'+esc(x.destination_warehouse_name)+'</td><td>'+Number(x.total_cost_usd||0).toFixed(2)+'</td></tr>',8);
  await loadPackagingVariants();
 }
