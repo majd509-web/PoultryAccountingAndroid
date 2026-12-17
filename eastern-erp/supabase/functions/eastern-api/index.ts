@@ -29,7 +29,8 @@ async function authenticate(req) {
  if(!payload.sub) throw Object.assign(new Error("جلسة الدخول غير صالحة"),{status:401});
  const users=await query("SELECT id,username,display_name_ar FROM public.users WHERE id=$1 AND is_active=true",[payload.sub]);
  if(!users.length) throw Object.assign(new Error("المستخدم غير فعال"),{status:401});
- return {id:users[0].id,username:users[0].username,display_name_ar:users[0].display_name_ar,permissions:payload.permissions||[]};
+ const perms=await query("SELECT DISTINCT p.permission_code FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id WHERE ur.user_id=$1",[payload.sub]);
+ return {id:users[0].id,username:users[0].username,display_name_ar:users[0].display_name_ar,permissions:perms.map(x=>x.permission_code)};
 }
 function permission(user,code) {
  if(!user.permissions.includes(code)) throw Object.assign(new Error("لا تملك صلاحية تنفيذ هذه العملية"),{status:403});
