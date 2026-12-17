@@ -113,15 +113,29 @@ BEGIN
     NEW.default_sales_unit_code:=NEW.base_unit_code;
   END IF;
 
-  IF NEW.default_purchase_unit_code<>NEW.base_unit_code
-     AND NOT EXISTS(SELECT 1 FROM item_unit_conversions
-       WHERE item_id=NEW.id AND unit_code=NEW.default_purchase_unit_code) THEN
-    RAISE EXCEPTION 'Default purchase unit is not enabled for item %',NEW.id;
-  END IF;
-  IF NEW.default_sales_unit_code<>NEW.base_unit_code
-     AND NOT EXISTS(SELECT 1 FROM item_unit_conversions
-       WHERE item_id=NEW.id AND unit_code=NEW.default_sales_unit_code) THEN
-    RAISE EXCEPTION 'Default sales unit is not enabled for item %',NEW.id;
+  IF TG_OP='INSERT' THEN
+    -- Mass conversions are seeded by the AFTER INSERT trigger below.
+    IF NEW.unit_family='MASS'
+       AND (NEW.default_purchase_unit_code NOT IN ('KG','TONNE')
+         OR NEW.default_sales_unit_code NOT IN ('KG','TONNE')) THEN
+      RAISE EXCEPTION 'Mass item defaults must use KG or TONNE';
+    END IF;
+    IF NEW.unit_family='COUNT'
+       AND (NEW.default_purchase_unit_code<>NEW.base_unit_code
+         OR NEW.default_sales_unit_code<>NEW.base_unit_code) THEN
+      RAISE EXCEPTION 'Count items initially use their canonical unit';
+    END IF;
+  ELSE
+    IF NEW.default_purchase_unit_code<>NEW.base_unit_code
+       AND NOT EXISTS(SELECT 1 FROM item_unit_conversions
+         WHERE item_id=NEW.id AND unit_code=NEW.default_purchase_unit_code) THEN
+      RAISE EXCEPTION 'Default purchase unit is not enabled for item %',NEW.id;
+    END IF;
+    IF NEW.default_sales_unit_code<>NEW.base_unit_code
+       AND NOT EXISTS(SELECT 1 FROM item_unit_conversions
+         WHERE item_id=NEW.id AND unit_code=NEW.default_sales_unit_code) THEN
+      RAISE EXCEPTION 'Default sales unit is not enabled for item %',NEW.id;
+    END IF;
   END IF;
   RETURN NEW;
 END $$;
