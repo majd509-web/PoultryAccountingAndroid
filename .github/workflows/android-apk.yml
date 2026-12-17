@@ -50,6 +50,28 @@ jobs:
         run: |
           APK="easternapp/build/outputs/apk/debug/easternapp-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+      - name: Capture real Android interface screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: Pixel_2
+          script: |
+            mkdir -p eastern-ui-screenshots
+            adb install -r easternapp/build/outputs/apk/debug/easternapp-debug.apk
+            for page in home imports items exports transport warehouses accounts cash reports backup settings; do
+              adb shell am force-stop com.eastern.trading
+              adb shell am start -n com.eastern.trading/.MainActivity --es capture_page "$page"
+              sleep 3
+              adb exec-out screencap -p > "eastern-ui-screenshots/$page.png"
+            done
+      - name: Upload real Android UI screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: EasternTrading-Android-UI-Screenshots
+          path: eastern-ui-screenshots/*.png
+          if-no-files-found: error
       - name: Upload accounting APK
         uses: actions/upload-artifact@v4
         with:

@@ -71,6 +71,8 @@ tbody tr:last-child td{border-bottom:0}
 const pages=[...document.querySelectorAll('.page')],nav=[...document.querySelectorAll('[data-page]')];
 function show(id){pages.forEach(p=>p.classList.toggle('active',p.id===id));nav.forEach(n=>n.classList.toggle('active',n.dataset.page===id));}
 nav.forEach(n=>n.addEventListener('click',()=>show(n.dataset.page)));
+const capturePage=new URLSearchParams(location.search).get('capture');
+if(capturePage && pages.some(p=>p.id===capturePage)) show(capturePage);
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.go)));
 const resetButton=document.getElementById('reset-transactions-btn');
 resetButton?.addEventListener('click',async()=>{

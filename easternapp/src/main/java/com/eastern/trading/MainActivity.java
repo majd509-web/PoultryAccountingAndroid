@@ -17,7 +17,12 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setSupportZoom(false);
         webView.setWebViewClient(new WebViewClient());
-        webView.loadUrl("file:///android_asset/index.html");
+        String capturePage = getIntent().getStringExtra("capture_page");
+        if (capturePage != null && capturePage.matches("[a-z]+")) {
+            webView.loadUrl("file:///android_asset/index.html?capture=" + capturePage);
+        } else {
+            webView.loadUrl("file:///android_asset/index.html");
+        }
     }
     @Override public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack();
