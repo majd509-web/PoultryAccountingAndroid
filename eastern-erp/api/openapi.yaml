@@ -312,8 +312,36 @@ paths:
     post:
       tags: [Sales]
       operationId: createSalesDraft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [document_no, document_date, customer_id, sale_channel, currency_code, exchange_rate, lines]
+              properties:
+                document_no: { type: string }
+                document_date: { type: string, format: date }
+                customer_id: { type: string, format: uuid }
+                shipment_id: { type: string, format: uuid }
+                sale_channel: { type: string, enum: [VESSEL, WAREHOUSE] }
+                warehouse_id: { type: string, format: uuid }
+                currency_code: { type: string, enum: [USD, SYP] }
+                exchange_rate: { type: number, exclusiveMinimum: 0 }
+                lines:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [item_id, entered_quantity, entered_unit_code, unit_price_currency]
+                    properties:
+                      item_id: { type: string, format: uuid }
+                      shipment_item_id: { type: string, format: uuid }
+                      entered_quantity: { type: number, exclusiveMinimum: 0 }
+                      entered_unit_code: { type: string, enum: [KG, TONNE, UNIT] }
+                      unit_price_currency: { type: number, minimum: 0 }
       responses:
-        '201': { description: Draft sale; channel must be VESSEL or WAREHOUSE }
+        '201': { description: Draft sale with original entered units and canonical stock quantities }
     get:
       tags: [Sales]
       operationId: listSales
