@@ -1449,9 +1449,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         }else{
           const wh=b.warehouseId||'wh_main';
           if(b.sourceType==='raw_stock'&&Number(b.liveWeight||0)>0)push(b.date,'out',{itemId:'itm_live',wh,qty:Number(b.liveWeight||0)},2);
-          const baseLiveCost=Number(b.liveWeight||0)*Number(b.buyPricePerKg||0);
+          const baseLiveCostOriginal=Number(b.liveWeight||0)*Number(b.buyPricePerKg||0);
           const buyCurrency=b.buyCurrency||b.currency||'SYP',buyRate=Number(b.buyExchangeRate||b.exchangeRate||0);
-          const baseLiveCostUsd=historicalConvert(baseLiveCost,buyCurrency,buyRate,'USD',buyRate);
+          const baseLiveCost=Number(historicalAmountToSyp(baseLiveCostOriginal,buyCurrency,buyRate)??0);
+          const baseLiveCostUsd=historicalConvert(baseLiveCostOriginal,buyCurrency,buyRate,'USD',buyRate);
           an.cutRows.forEach(c=>{
             if(!c.itemId||Number(c.weight||0)<=0)return;
             const share=an.totalExpectedRev>0?Number(c.rev||0)/an.totalExpectedRev:(an.cutRows.length?1/an.cutRows.length:0);
@@ -1635,7 +1636,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           if (b.sourceType === 'flexible_conversion') {
             periodBatchRaw += batchExpenseSyp;
           } else if (b.sourceType !== 'raw_stock') {
-            periodBatchRaw += an.liveCost;
+            const liveCostSyp=Number(historicalAmountToSyp(Number(an.liveCost||0),b.buyCurrency||b.currency||'SYP',b.buyExchangeRate||b.exchangeRate||0)??0);
+            periodBatchRaw += liveCostSyp;
             periodBatchExp += batchExpenseSyp;
           }
         }
@@ -1643,7 +1645,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         // inside the selected reporting period.
         if(batchExpense>0)applyAcc(b.expensePayAccountId||'acc_cash',-batchExpense,b.date);
         if (b.sourceType !== 'raw_stock' && b.sourceType !== 'flexible_conversion') {
-          applyAcc('acc_cogs_live', an.liveCost, b.date);
+          const liveCostSyp=Number(historicalAmountToSyp(Number(an.liveCost||0),b.buyCurrency||b.currency||'SYP',b.buyExchangeRate||b.exchangeRate||0)??0);
+          applyAcc('acc_cogs_live', liveCostSyp, b.date);
           applyAcc('acc_exp_wages', batchExpenseSyp, b.date);
         }
       });
@@ -2822,7 +2825,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.batches.forEach(b=>{
         const amount=Number(b.directExpenses||0);
         if(amount>0){push(b.expensePayAccountId||'acc_cash',b.date,-amount,b.directExpenseCurrency,b.directExpenseExchangeRate,'دفع ذبح '+(b.batchNo||b.id));push('acc_exp_wages',b.date,amount,b.directExpenseCurrency,b.directExpenseExchangeRate,'مصروف ذبح '+(b.batchNo||b.id));}
-        const cost=Number(analyzeBatch(b).liveCost||0);if(cost>0)push('acc_cogs_live',b.date,cost,'SYP',0,'تكلفة مواد خام '+(b.batchNo||b.id));
+        const cost=Number(analyzeBatch(b).liveCost||0);if(cost>0&&b.sourceType!=='raw_stock'&&b.sourceType!=='flexible_conversion')push('acc_cogs_live',b.date,cost,b.buyCurrency||b.currency||'SYP',b.buyExchangeRate||b.exchangeRate||0,'تكلفة مواد خام '+(b.batchNo||b.id));
       });
       (state.coldExpenses||[]).forEach(e=>{push(e.payAccountId||'acc_cash',e.date,-e.amount,e.currency,e.exchangeRate,'دفع تبريد '+e.id);push('acc_inv_cold',e.date,e.amount,e.currency,e.exchangeRate,'تكلفة تبريد '+e.id);});
       (state.currencyTransfers||[]).forEach(t=>{
