@@ -4077,6 +4077,11 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           finals: ['التقارير والقوائم الختامية','حساب المتاجرة والأرباح والخسائر والميزانية'],
           guide: ['دليل استخدام البرنامج','شرح مختصر للعمليات الأساسية']
         };
+        if (rep.fxWarnings && rep.fxWarnings.length) {
+          const warningRows = rep.fxWarnings.slice(0, 8).map(w => esc(w.kind + ' • ' + w.id)).join('، ');
+          const more = rep.fxWarnings.length > 8 ? '، وغيرها ' + (rep.fxWarnings.length - 8) + ' عملية' : '';
+          ws.insertAdjacentHTML('afterbegin', '<div style="margin:0 0 12px;padding:12px 14px;border:1px solid #d97706;border-radius:10px;background:#fffbeb;color:#92400e;font-weight:700">تنبيه تدقيق عملات: يوجد ' + rep.fxWarnings.length + ' عملية بالدولار بلا سعر صرف تاريخي موثّق. لم نختلق سعراً لها؛ قد تكون بعض أرصدة الذمم والتقارير غير مكتملة. السجلات: ' + warningRows + more + '</div>');
+        }
         const heading = pageTitles[activeTab] || pageTitles.dashboard;
         ws.insertAdjacentHTML('afterbegin', '<div class="workspace-heading"><div class="workspace-heading-main"><h1>'+heading[0]+'</h1><p>'+heading[1]+'</p></div><span class="heading-version">v1.0</span></div>');
         normalizeRenderedTables(ws);
