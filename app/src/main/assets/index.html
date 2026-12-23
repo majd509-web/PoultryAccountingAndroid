@@ -1338,6 +1338,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       return Number.isFinite(fx) && fx > 0 ? value / fx : null;
     }
     function historicalConvert(amount, fromCurrency, fromRate, toCurrency, toRate) {
+      if (normalizeCurrency(fromCurrency) === normalizeCurrency(toCurrency)) return Number(amount || 0);
       const base = historicalAmountToSyp(amount, fromCurrency, fromRate);
       return base === null ? null : historicalAmountFromSyp(base, toCurrency, toRate);
     }
