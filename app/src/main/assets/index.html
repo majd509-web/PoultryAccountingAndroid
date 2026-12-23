@@ -1495,7 +1495,6 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           if(openingUsd===null)x.unknownUsdQty+=q;else x.usdValue+=q*openingUsd;
         }
       });
-      if(!fromD)openingSnapshot=snapshot();
       const snapshot=()=>{
         const copy={};
         Object.keys(balances).forEach(wh=>{copy[wh]={};Object.keys(balances[wh]).forEach(id=>copy[wh][id]={...balances[wh][id]});});
@@ -1503,6 +1502,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         return copy;
       };
       let openingSnapshot=null,closeSnapshot=null;
+      if(!fromD)openingSnapshot=snapshot();
       const apply=e=>{
         if(e.kind==='in'){
           const x=ensure(e.wh,e.itemId),q=Math.max(0,e.qty);
