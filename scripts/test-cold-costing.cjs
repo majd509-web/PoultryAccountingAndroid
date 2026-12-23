@@ -112,4 +112,44 @@ function row(state, warehouseId) {
   assert(html.includes("applyAcc('acc_inv_cold',amount,e.date)"), 'cooling cost must initially be capitalized');
   assert(html.includes("const cogs = openInvVal + periodPurchases + periodBatchRaw + periodColdReleased - closeInvVal;"), 'COGS must include only cooling cost released from stock');
 }
-console.log('Passed 8 warehouse cooling-cost regression checks.');
+// Report integration: the cash payment is booked once and only released cooling enters COGS.
+{
+  const reportStart = html.indexOf('    function calcLedgerAndReports(');
+  const reportEnd = html.indexOf('\\n    function buildJournal', reportStart);
+  assert(reportStart >= 0 && reportEnd > reportStart, 'report function boundaries must exist');
+  const reportSource = html.slice(reportStart, reportEnd);
+  const accounts = [
+    { id: 'acc_cash', opening: 1000, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_bank', opening: 500, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_inv_cold', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_cogs_cold', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' },
+    { id: 'acc_rev_sales', opening: 0, nature: 'دائن', category: 'الإيرادات' }
+  ];
+  const state = {
+    accounts, customers: [], suppliers: [], batches: [], salesInvoices: [],
+    purchaseInvoices: [], vouchers: [], transfers: [],
+    coldExpenses: [{ date: '2026-01-02', amount: 100, warehouseId: 'wh1', payAccountId: 'acc_cash' }]
+  };
+  let closeCold = 100;
+  const context = {
+    state,
+    findAccount: id => accounts.find(account => account.id === id),
+    inPeriod: () => true,
+    analyzeBatch: () => ({}),
+    findItem: () => null,
+    calcWarehouse: () => [{ openColdValue: 0, coldStockValue: closeCold, openValue: 0, stockValue: 0 }]
+  };
+  const report = vm.runInNewContext(reportSource + '\\ncalcLedgerAndReports', context);
+  let result = report('2026-01-01', '2026-01-31');
+  assert.equal(result.cashBal, 900);
+  assert.equal(result.accBal.acc_inv_cold, 100);
+  assert.equal(result.accDebit.acc_cogs_cold, 0);
+  assert.equal(result.cogs, 0);
+  closeCold = 50;
+  result = report('2026-01-01', '2026-01-31');
+  assert.equal(result.cashBal, 900);
+  assert.equal(result.accBal.acc_inv_cold, 50);
+  assert.equal(result.accDebit.acc_cogs_cold, 50);
+  assert.equal(result.cogs, 50);
+}
+console.log('Passed 9 warehouse cooling-cost regression checks.');
