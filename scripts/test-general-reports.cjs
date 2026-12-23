@@ -15,6 +15,7 @@ const state = {
     { id: 'rev', code: '401', name: 'المبيعات', opening: 0, nature: 'دائن' },
     { id: 'expense', parentId: 'root', code: '602', name: 'مصاريف أخرى', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
     { id: 'child', parentId: 'expense', code: '6021', name: 'فرع فرعي', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'acc_inv_cold', parentId: 'root', code: '104', name: 'تبريد مخزني', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
     { id: 'openingChild', parentId: 'root', code: '603', name: 'رصيد افتتاحي', opening: 30000, openingCurrency: 'SYP', openingExchangeRate: 15000, nature: 'مدين', category: 'المصاريف التشغيلية' },
     { id: 'unknownOpening', parentId: 'root', code: '604', name: 'افتتاحي بلا سعر', opening: 100, openingCurrency: 'SYP', openingExchangeRate: 0, nature: 'مدين', category: 'المصاريف التشغيلية' }
   ],
@@ -34,7 +35,8 @@ const state = {
   }],
   vouchers: [
     { id: 'receipt1', vchNo: 'R1', type: 'سند قبض من زبون', partyId: 'c1', accountId: 'cash', date: '2026-12-12', amount: 10, currency: 'USD', exchangeRate: 15000 },
-    { id: 'expense1', vchNo: 'E1', type: 'سند مصروف / سلفة / أصل', partyId: 'child', accountId: 'cash', date: '2026-12-12', amount: 150000, currency: 'SYP', exchangeRate: 15000 }
+    { id: 'expense1', vchNo: 'E1', type: 'سند مصروف / سلفة / أصل', partyId: 'child', accountId: 'cash', date: '2026-12-12', amount: 150000, currency: 'SYP', exchangeRate: 15000 },
+    { id: 'vch_cold_tr1', vchNo: 'CL-1', type: 'سند مصروف / سلفة / أصل', partyId: 'acc_inv_cold', accountId: 'cash', date: '2026-12-13', amount: 2, currency: 'USD', exchangeRate: 15000 }
   ],
   batches: [{ id: 'batch1', batchNo: 'B1', date: '2026-12-12', directExpenses: 5, directExpenseCurrency: 'USD', directExpenseExchangeRate: 15000, expensePayAccountId: 'cash' }],
   coldExpenses: [{ id: 'cold1', date: '2026-12-12', amount: 2, currency: 'USD', exchangeRate: 15000, payAccountId: 'cash', warehouseId: 'wh1' }],
@@ -93,5 +95,8 @@ assert.equal(sypAccountRows.find(r => r.id === 'unknownOpening').missing.length,
 const expenseRows = helpers.generalExpenseRows('2026-12-01', '2026-12-31', 'USD', 'root');
 assert(expenseRows.some(r => r.label === 'E1' && r.amount === 10), 'expense voucher must be converted at its own historical rate');
 assert(expenseRows.some(r => r.kind === 'ذبح وتقطيع' && r.amount === 5), 'slaughter expenses must appear in the general expense report');
+const transferCoolingRows=expenseRows.filter(r=>r.kind==='تكلفة تبريد مخزنية');
+assert.equal(transferCoolingRows.length,2,'transfer cooling must appear once when its voucher exists and once for legacy records without a voucher');
+assert(transferCoolingRows.every(r=>r.amount===2),'transfer cooling must convert with the saved transfer FX rate');
 
 console.log('Passed general reports tests: customer/supplier balances, historical FX, account-tree aggregation and expenses.');
