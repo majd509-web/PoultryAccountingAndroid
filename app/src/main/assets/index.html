@@ -2724,10 +2724,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         state.salesInvoices.filter(s => s.customerId === stmtTargetId).forEach(s => {
           const totalOriginal = (s.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
           const totalSyp = historicalAmountToSyp(totalOriginal,s.currency||'SYP',s.exchangeRate||0)||0;
-          const paidOriginal = s.paymentType === 'نقدي' ? totalOriginal : Number(s.paidAmount || 0);
-          const paidSyp = historicalAmountToSyp(paidOriginal,s.paidCurrency||s.currency||'SYP',s.paidExchangeRate||s.exchangeRate||0)||0;
+          const paidOriginal = s.paidAmount !== undefined && s.paidAmount !== null ? Number(s.paidAmount || 0) : (s.paymentType === 'نقدي' ? totalOriginal : 0);
+          const paidSyp = historicalAmountToSyp(paidOriginal,s.paidCurrency||s.currency||'SYP',s.paidExchangeRate||((s.paidCurrency||s.currency||'SYP')===(s.currency||'SYP')?s.exchangeRate:0))||0;
           const total = historicalAmountFromSyp(totalSyp,stmtCurrency,s.exchangeRate||0)||0;
-          const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,s.paidExchangeRate||s.exchangeRate||0)||0;
+          const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,s.paidExchangeRate||((s.paidCurrency||s.currency||'SYP')===(s.currency||'SYP')?s.exchangeRate:0))||0;
           const rem = historicalAmountFromSyp(Math.max(0,totalSyp-paidSyp),stmtCurrency,s.exchangeRate||0)||0;
           if (dateFrom && s.date < dateFrom) {
             openingBal += rem;
@@ -2799,10 +2799,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         state.purchaseInvoices.filter(p => p.supplierId === stmtTargetId).forEach(p => {
           const totalOriginal = (p.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
           const totalSyp = historicalAmountToSyp(totalOriginal,p.currency||'SYP',p.exchangeRate||0)||0;
-          const paidOriginal = p.paymentType === 'نقدي' ? totalOriginal : Number(p.paidAmount || 0);
-          const paidSyp = historicalAmountToSyp(paidOriginal,p.paidCurrency||p.currency||'SYP',p.paidExchangeRate||p.exchangeRate||0)||0;
+          const paidOriginal = p.paidAmount !== undefined && p.paidAmount !== null ? Number(p.paidAmount || 0) : (p.paymentType === 'نقدي' ? totalOriginal : 0);
+          const paidSyp = historicalAmountToSyp(paidOriginal,p.paidCurrency||p.currency||'SYP',p.paidExchangeRate||((p.paidCurrency||p.currency||'SYP')===(p.currency||'SYP')?p.exchangeRate:0))||0;
           const total = historicalAmountFromSyp(totalSyp,stmtCurrency,p.exchangeRate||0)||0;
-          const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,p.paidExchangeRate||p.exchangeRate||0)||0;
+          const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,p.paidExchangeRate||((p.paidCurrency||p.currency||'SYP')===(p.currency||'SYP')?p.exchangeRate:0))||0;
           const rem = historicalAmountFromSyp(Math.max(0,totalSyp-paidSyp),stmtCurrency,p.exchangeRate||0)||0;
           if (dateFrom && p.date < dateFrom) {
             openingBal += rem;
