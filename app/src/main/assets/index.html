@@ -2613,7 +2613,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="field"><label>المستودع المستفيد</label><select id="f-cold-wh">${whs.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
           <div class="field"><label>مبلغ مصروف التبريد</label><input id="f-cold-amount" type="number" min="0.01" step="any" value="0"/></div>
           <div class="field"><label>عملة المصروف</label><select id="f-cold-currency" onchange="syncCurrencyCashbox('f-cold-currency','f-cold-rate','f-cold-pay')"><option value="SYP">الليرة السورية</option><option value="USD">الدولار الأمريكي</option></select></div>
-          <div class="field"><label>سعر الصرف (ليرة لكل دولار)</label><input id="f-cold-rate" type="number" min="0.000001" step="any" placeholder="السعر الفعلي"/></div>
+          <div class="field"><label>سعر الصرف (ليرة لكل دولار)</label><input id="f-cold-rate" type="number" min="0.000001" step="any" value="1" placeholder="السعر الفعلي"/></div>
           <div class="field"><label>الدفع من صندوق بنفس العملة</label><select id="f-cold-pay">${cashAccountOptions('SYP','acc_cash')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-cold-notes" placeholder="مصروف تبريد المستودع"/></div>
         </div>
@@ -3502,7 +3502,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         '<div class="field advanced-field"><label>كلفة الوحدة</label><input id="f-bat-input-cost" type="number" readonly value="0"></div>'+
         '<div class="field"><label>مبلغ مصاريف الذبح / التقطيع</label><input id="f-bat-exp" type="number" min="0" step="any" value="'+Number(b?.directExpenses||0)+'"></div>'+
         '<div class="field"><label>عملة المصروف</label><select id="f-bat-exp-currency" onchange="syncCurrencyCashbox(\'f-bat-exp-currency\',\'f-bat-exp-rate\',\'f-bat-exp-box\')"><option value="SYP" '+(!b||normalizeCurrency(b.directExpenseCurrency||"SYP")==="SYP"?'selected':'')+'>الليرة السورية</option><option value="USD" '+(b&&normalizeCurrency(b.directExpenseCurrency)==="USD"?'selected':'')+'>الدولار الأمريكي</option></select></div>'+
-        '<div class="field"><label>سعر الصرف (ليرة لكل دولار)</label><input id="f-bat-exp-rate" type="number" min="0.000001" step="any" value="'+(b&&Number(b.directExpenseExchangeRate)>0?Number(b.directExpenseExchangeRate):'')+'" placeholder="السعر الفعلي"/></div>'+
+        '<div class="field"><label>سعر الصرف (ليرة لكل دولار)</label><input id="f-bat-exp-rate" type="number" min="0.000001" step="any" value="'+(b&&Number(b.directExpenseExchangeRate)>0?Number(b.directExpenseExchangeRate):'1')+'" placeholder="السعر الفعلي"/></div>'+
         '<div class="field advanced-field"><label>الدفع من الصندوق</label><select id="f-bat-exp-box">'+cashAccountOptions(b?.directExpenseCurrency||"SYP",b?.expensePayAccountId||"acc_cash")+'</select></div>'+
         '<div class="field advanced-field"><label>ملاحظات</label><input id="f-bat-notes" value="'+esc(b?b.notes:'')+'"></div></div>'+
         '<div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0"><strong>الأصناف الناتجة ومستودعاتها</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addBatchOutputRow()">+ إضافة صنف</button></div>'+
@@ -3557,7 +3557,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(total>qty+0.0001)return showToast('مجموع النواتج لا يمكن أن يتجاوز كمية المادة الخام المستهلكة',true);
       const expenses=Number(document.getElementById('f-bat-exp').value||0);
       if(expenses<0)return showToast('المصاريف لا يمكن أن تكون سالبة',true);
-      const expenseTx=readTransactionCurrency('f-bat-exp-currency','f-bat-exp-rate');
+      const expenseTx=expenses>0?readTransactionCurrency('f-bat-exp-currency','f-bat-exp-rate'):{currency:'SYP',exchangeRate:1};
       if(!expenseTx)return;
       const expensePayAccountId=document.getElementById('f-bat-exp-box').value;
       if(!expensePayAccountId||normalizeCurrency(findAccount(expensePayAccountId)?.currency)!==expenseTx.currency)return showToast('اختر صندوقاً مطابقاً لعملة المصروف',true);
