@@ -28,6 +28,9 @@ jobs:
           name: Test general historical-currency reports
           command: node scripts/test-general-reports.cjs
       - run:
+          name: Test historical USD inventory costing
+          command: node scripts/test-stock-usd-costing.cjs
+      - run:
           name: Test offline local updater validation
           command: node scripts/test-local-updater.cjs
       - run:
