@@ -1560,7 +1560,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.salesInvoices.forEach(inv => {
         const total = (inv.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
         const totalSyp = amountToSyp(total, inv.currency || 'SYP', inv.exchangeRate || 1);
-        const paid = inv.paymentType === 'نقدي' ? total : Number(inv.paidAmount || 0);
+        const paid = inv.paidAmount !== undefined && inv.paidAmount !== null ? Number(inv.paidAmount || 0) : (inv.paymentType === 'نقدي' ? total : 0);
         const paidSyp = amountToSyp(paid, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || inv.exchangeRate || 1);
         const rem = Math.max(0, Number(totalSyp || 0) - Number(paidSyp || 0));
 
@@ -1582,7 +1582,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.purchaseInvoices.forEach(inv => {
         const total = (inv.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
         const totalSyp = amountToSyp(total, inv.currency || 'SYP', inv.exchangeRate || 1);
-        const paid = inv.paymentType === 'نقدي' ? total : Number(inv.paidAmount || 0);
+        const paid = inv.paidAmount !== undefined && inv.paidAmount !== null ? Number(inv.paidAmount || 0) : (inv.paymentType === 'نقدي' ? total : 0);
         const paidSyp = amountToSyp(paid, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || inv.exchangeRate || 1);
         const rem = Math.max(0, Number(totalSyp || 0) - Number(paidSyp || 0));
 
