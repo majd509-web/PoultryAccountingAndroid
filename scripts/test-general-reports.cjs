@@ -70,7 +70,7 @@ rows = helpers.generalPartyRows('suppliers', '2026-12-01', '2026-12-31', 'USD');
 assert.equal(rows[0].close, 40, 'supplier closing balance must reconcile');
 
 state.salesInvoices[0].exchangeRate = 0;
-rows = helpers.generalPartyRows('customers', '2026-12-01', '2026-12-31', 'USD');
+rows = helpers.generalPartyRows('customers', '2026-12-01', '2026-12-31', 'SYP');
 assert(rows[0].missing.length > 0, 'missing historical FX must be flagged, not guessed');
 
 const accountRows = helpers.generalAccountTreeRows('root', '2026-12-01', '2026-12-31', 'USD');
