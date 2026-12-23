@@ -32,6 +32,9 @@ jobs:
           name: Run offline updater validation tests
           command: node scripts/test-local-updater.cjs
       - run:
+          name: Run offline patch updater validation tests
+          command: node scripts/test-patch-updater.cjs
+      - run:
           name: Install dependencies
           command: npm install
       - run:
