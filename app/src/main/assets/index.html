@@ -1699,7 +1699,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const cogs = openInvVal + periodPurchases + periodBatchRaw + periodColdReleased - closeInvVal;
       const grossProfit = periodSales - cogs;
 
-      let periodExpenses = periodBatchExp;
+      let periodExpenses = 0;
       state.accounts.forEach(a => {
         if (['المصاريف التشغيلية', 'المصاريف والصيانة', 'المصاريف العمومية'].includes(a.category)) {
           periodExpenses += (accDebit[a.id] || 0);
