@@ -1328,6 +1328,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const snapshot=()=>{
         const copy={};
         Object.keys(balances).forEach(wh=>{copy[wh]={};Object.keys(balances[wh]).forEach(id=>copy[wh][id]={...balances[wh][id]});});
+        copy.__pendingCold={...pendingCold};
         return copy;
       };
       let openingSnapshot=fromD?null:snapshot(),closeSnapshot=null;
@@ -1379,6 +1380,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const closeQty=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'qty'):sumSnapshot(closeSnapshot,item.id,'qty');
         const stockValue=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'value'):sumSnapshot(closeSnapshot,item.id,'value');
         const coldStockValue=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'coldValue'):sumSnapshot(closeSnapshot,item.id,'coldValue');
+        const openPendingColdValue=warehouseId?Number(openingSnapshot.__pendingCold?.[warehouseId]||0):Object.values(openingSnapshot.__pendingCold||{}).reduce((n,v)=>n+Number(v||0),0);
+        const pendingColdValue=warehouseId?Number(closeSnapshot.__pendingCold?.[warehouseId]||0):Object.values(closeSnapshot.__pendingCold||{}).reduce((n,v)=>n+Number(v||0),0);
         const unitCost=closeQty>0?stockValue/closeQty:Number(item.openingCost||item.wholesale||0);
         let inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
         state.batches.forEach(b=>{const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.inputMaterial){if(b.inputMaterial.itemId===item.id&&(!warehouseId||(b.inputMaterial.warehouseId||'wh_main')===warehouseId))outCutting+=Number(b.inputMaterial.qty||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id&&(!warehouseId||(c.warehouseId||'wh_main')===warehouseId))inCutting+=Number(c.weight||0);});}else{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});}});
@@ -1386,7 +1389,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         state.salesInvoices.forEach(v=>{if(!inPeriod(v.date,fromD,toD))return;(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&(!warehouseId||(l.warehouseId||v.warehouseId||'wh_main')===warehouseId))outSales+=Number(l.qty||0);});});
         (state.transfers||[]).forEach(t=>{if(!inPeriod(t.date,fromD,toD))return;(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;if(!warehouseId||t.toWarehouseId===warehouseId)inTransfers+=Number(l.qty||0);if(!warehouseId||t.fromWarehouseId===warehouseId)outTransfers+=Number(l.qty||0);});});
         (state.adjustments||[]).forEach(a=>{if((!warehouseId||(a.warehouseId||'wh_main')===warehouseId)&&a.itemId===item.id&&inPeriod(a.date,fromD,toD)){if(Number(a.qty)>=0)inAdjust+=Number(a.qty);else outAdjust+=Math.abs(Number(a.qty));}});
-        result.push({...item,openQty,openValue,openColdValue,coldStockValue,unitCost,stockValue,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
+        result.push({...item,openQty,openValue,openColdValue,openPendingColdValue,coldStockValue,pendingColdValue,unitCost,stockValue,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
       });
       return result;
     }
@@ -1522,8 +1525,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const totalPayables = Object.values(supMap).reduce((s, x) => s + x.closeBal, 0);
 
       const wh = calcWarehouse(fromD, toD);
-      const openColdValue=wh.reduce((n,i)=>n+Number(i.openColdValue||0),0);
-      const closeColdValue=wh.reduce((n,i)=>n+Number(i.coldStockValue||0),0);
+      const openColdValue=wh.reduce((n,i)=>n+Number(i.openColdValue||0),0)+(wh[0]?.openPendingColdValue||0);
+      const closeColdValue=wh.reduce((n,i)=>n+Number(i.coldStockValue||0),0)+(wh[0]?.pendingColdValue||0);
       const periodColdAdded=(state.transfers||[]).filter(t=>inPeriod(t.date,fromD,toD)).reduce((n,t)=>n+Number(t.coldStorageCost||0),0)+(state.coldExpenses||[]).filter(e=>inPeriod(e.date,fromD,toD)).reduce((n,e)=>n+Number(e.amount||0),0);
       const periodColdReleased=Math.max(0,openColdValue+periodColdAdded-closeColdValue);
       if(findAccount('acc_inv_cold'))accBal.acc_inv_cold=closeColdValue;
