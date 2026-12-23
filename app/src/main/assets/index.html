@@ -1467,7 +1467,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
         if(!l.itemId||Number(l.qty||0)<=0)return;
         const totalQty=(t.lines||[]).reduce((n,x)=>n+Number(x.qty||0),0);
-        push(t.date,'transfer',{itemId:l.itemId,from:t.fromWarehouseId||'wh_main',to:t.toWarehouseId||'wh_main',qty:Number(l.qty),coldCost:Number(t.coldStorageCost||0)*(totalQty>0?Number(l.qty||0)/totalQty:0)});
+        push(t.date,'transfer',{itemId:l.itemId,from:t.fromWarehouseId||'wh_main',to:t.toWarehouseId||'wh_main',qty:Number(l.qty),coldCost:Number(t.coldStorageCostSyp??historicalAmountToSyp(Number(t.coldStorageCost||0),t.transferCostCurrency||'SYP',t.transferCostExchangeRate||0)??0)*(totalQty>0?Number(l.qty||0)/totalQty:0)});
       }));
       (state.coldExpenses||[]).forEach(e=>{if(Number(e.amount||0)>0)push(e.date,'coldExpense',{wh:e.warehouseId||'wh_main',amount:Number(e.amountSyp ?? historicalAmountToSyp(Number(e.amount||0),e.currency||'SYP',e.exchangeRate||0) ?? 0)},2.5);});
       events.sort((a,b)=>a.date.localeCompare(b.date)||a.priority-b.priority||a.seq-b.seq);
@@ -1743,7 +1743,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const wh = calcWarehouse(fromD, toD);
       const openColdValue=wh.reduce((n,i)=>n+Number(i.openColdValue||0),0)+(wh[0]?.openPendingColdValue||0);
       const closeColdValue=wh.reduce((n,i)=>n+Number(i.coldStockValue||0),0)+(wh[0]?.pendingColdValue||0);
-      const periodColdAdded=(state.transfers||[]).filter(t=>inPeriod(t.date,fromD,toD)).reduce((n,t)=>n+Number(t.coldStorageCost||0),0)+(state.coldExpenses||[]).filter(e=>inPeriod(e.date,fromD,toD)).reduce((n,e)=>n+Number(e.amountSyp ?? historicalAmountToSyp(Number(e.amount||0),e.currency||'SYP',e.exchangeRate||0) ?? 0),0);
+      const periodColdAdded=(state.transfers||[]).filter(t=>inPeriod(t.date,fromD,toD)).reduce((n,t)=>n+Number(t.coldStorageCostSyp??historicalAmountToSyp(Number(t.coldStorageCost||0),t.transferCostCurrency||'SYP',t.transferCostExchangeRate||0)??0),0)+(state.coldExpenses||[]).filter(e=>inPeriod(e.date,fromD,toD)).reduce((n,e)=>n+Number(e.amountSyp ?? historicalAmountToSyp(Number(e.amount||0),e.currency||'SYP',e.exchangeRate||0) ?? 0),0);
       const periodColdReleased=Math.max(0,openColdValue+periodColdAdded-closeColdValue);
       if(findAccount('acc_inv_cold'))accBal.acc_inv_cold=closeColdValue;
       if(findAccount('acc_inv_cold'))accCredit.acc_inv_cold=(accCredit.acc_inv_cold||0)+periodColdReleased;
@@ -2830,7 +2830,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const targetRate=t.fromCurrency===t.toCurrency?1:Number(t.exchangeRate||0);
         push(t.toAccountId,t.date,t.targetAmount,t.toCurrency,targetRate,'تحويل وارد '+t.id);
       });
-      (state.transfers||[]).forEach(t=>{if(Number(t.coldStorageCost||0)>0)push('acc_inv_cold',t.date,t.coldStorageCost,'SYP',0,'تبريد مناقلة '+t.id);});
+      (state.transfers||[]).forEach(t=>{if(Number(t.coldStorageCost||0)>0&&!state.vouchers.some(v=>v.id==='vch_cold_'+t.id))push('acc_inv_cold',t.date,t.coldStorageCost,t.transferCostCurrency||'SYP',t.transferCostExchangeRate||0,'تبريد مناقلة '+t.id);});
       return events;
     }
     function generalAccountTreeRows(parentId,fromD,toD,target,rep){
@@ -2877,7 +2877,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.vouchers.filter(v=>v.type==='سند مصروف / سلفة / أصل').forEach(v=>add(v.partyId,v.date,v.amount,v.currency||'SYP',v.exchangeRate,v.notes||v.vchNo||v.id,'سند مصروف'));
       state.batches.forEach(b=>{if(Number(b.directExpenses||0)>0)add('acc_exp_wages',b.date,b.directExpenses,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate,'وجبة '+(b.batchNo||b.id),'ذبح وتقطيع');});
       (state.coldExpenses||[]).forEach(e=>add('acc_inv_cold',e.date,e.amount,e.currency||'SYP',e.exchangeRate,'تبريد '+(warehouseList().find(w=>w.id===e.warehouseId)?.name||''),'تكلفة تبريد مخزنية'));
-      (state.transfers||[]).forEach(t=>{if(Number(t.coldStorageCost||0)>0)add('acc_inv_cold',t.date,t.coldStorageCost,'SYP',0,'تكلفة تبريد مناقلة '+(t.id||''),'تكلفة تبريد مخزنية');});
+      (state.transfers||[]).forEach(t=>{if(Number(t.coldStorageCost||0)>0&&!state.vouchers.some(v=>v.id==='vch_cold_'+t.id))add('acc_inv_cold',t.date,t.coldStorageCost,t.transferCostCurrency||'SYP',t.transferCostExchangeRate||0,'تكلفة تبريد مناقلة '+(t.id||''),'تكلفة تبريد مخزنية');});
       return rows.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     }
     function setGeneralReportType(v){generalReportType=v;generalParentId='';renderApp();}
