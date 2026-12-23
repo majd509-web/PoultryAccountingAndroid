@@ -5,7 +5,7 @@ const os = require('os');
 const crypto = require('crypto');
 const https = require('https');
 const { spawn } = require('child_process');
-const { parseLocalInstaller, isValidBackupPayload } = require('./update-utils.cjs');
+const { parseLocalInstaller, buildDeferredInstallerScript, isValidBackupPayload } = require('./update-utils.cjs');
 
 const LICENSE_URL = 'https://fragrant-salad-d012.majd-509.workers.dev';
 const PUBLIC_KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5OBrmmEVxH+q9Vntxu8DgWt+tF1CzFBTuo+3DeF3+gfLj/W+WLRsywg+XjYKV22rnVPBQ/uhNUFQKrMuZnB7VNbbrPTt32evA3RRNwYlSA2YXQn0IvIc6xT9sf9AovvOy9o/YvKNM+KRoYKmh0Km/cTW61ZxQNennila+0l54mbjPmVALeJMtHfOG05iEjS/NeysnfZiupGDSNosDXGfUIyWmvTLlJQj7wPuf4dVqqbTBTOm3S3xOet8H0XPYVOIFP7j07bsznXrr+Ryo991rTIp1sZxBkvN3Rjk3+z9j8LSsyqIVvSi1/g+CYU+GXuX2361XKwZxlwqMjK42UZruQIDAQAB';
@@ -149,12 +149,22 @@ ipcMain.handle('update:install-local', async (_event, backupText) => {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = path.join(backupDir, 'before-update-' + stamp + '.json');
     fs.writeFileSync(backupPath, String(backupText), { flag: 'wx' });
+    // Start a detached PowerShell helper. It waits for this app process to exit
+    // before launching the installer, avoiding a race with locked application files.
+    const launcherPath = path.join(backupDir, 'launch-update-' + stamp + '.ps1');
+    fs.writeFileSync(launcherPath, buildDeferredInstallerScript(), { encoding: 'ascii', flag: 'wx' });
     await new Promise((resolve, reject) => {
-      const child = spawn(installerPath, [], { detached: true, stdio: 'ignore', windowsHide: false });
+      const child = spawn('powershell.exe', [
+        '-NoProfile',
+        '-ExecutionPolicy', 'Bypass',
+        '-File', launcherPath,
+        String(process.pid),
+        installerPath
+      ], { detached: true, stdio: 'ignore', windowsHide: true });
       child.once('error', reject);
       child.once('spawn', () => {
         child.unref();
-        setTimeout(() => app.quit(), 700);
+        app.quit();
         resolve();
       });
     });
