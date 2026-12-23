@@ -86,4 +86,10 @@ function row(state, warehouseId) {
   assert.equal(a.coldStockValue, 50);
   assert.equal(b.coldStockValue, 50);
 }
-console.log('Passed 5 warehouse cooling-cost regression tests.');
+// Financial posting: pay once, capitalize cooling, and expense only the released share.
+{
+  assert(html.includes("applyAcc(e.payAccountId||'acc_cash',-amount,e.date)"), 'cooling payment must reduce the selected cash/bank account once');
+  assert(html.includes("applyAcc('acc_inv_cold',amount,e.date)"), 'cooling cost must initially be capitalized');
+  assert(html.includes("const cogs = openInvVal + periodPurchases + periodBatchRaw + periodColdReleased - closeInvVal;"), 'COGS must include only cooling cost released from stock');
+}
+console.log('Passed 6 warehouse cooling-cost regression checks.');
