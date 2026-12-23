@@ -152,4 +152,34 @@ function row(state, warehouseId) {
   assert.equal(result.accDebit.acc_cogs_cold, 50);
   assert.equal(result.cogs, 50);
 }
-console.log('Passed 9 warehouse cooling-cost regression checks.');
+// Slaughter/cutting batch expenses must reduce cash once while remaining in batch costing.
+{
+  const reportStart = html.indexOf('    function calcLedgerAndReports(');
+  const reportEnd = html.indexOf('\n    function buildJournal', reportStart);
+  const reportSource = html.slice(reportStart, reportEnd);
+  const accounts = [
+    { id: 'acc_cash', opening: 1000, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_bank', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_cogs_live', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' },
+    { id: 'acc_exp_wages', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'acc_rev_sales', opening: 0, nature: 'دائن', category: 'الإيرادات' }
+  ];
+  const state = {
+    accounts, customers: [], suppliers: [],
+    batches: [{ id: 'batch-cash-test', date: '2026-01-02', directExpenses: 125 }],
+    salesInvoices: [], purchaseInvoices: [], vouchers: [], transfers: [], coldExpenses: []
+  };
+  const context = {
+    state,
+    findAccount: id => accounts.find(account => account.id === id),
+    inPeriod: () => true,
+    analyzeBatch: () => ({ liveCost: 0, totalCost: 125 }),
+    findItem: () => null,
+    calcWarehouse: () => [{ openColdValue: 0, coldStockValue: 0, openValue: 0, stockValue: 0 }]
+  };
+  const report = vm.runInNewContext(reportSource + '\\ncalcLedgerAndReports', context);
+  const result = report('2026-01-01', '2026-01-31');
+  assert.equal(result.cashBal, 875, 'batch expenses must reduce cash by exactly the expense amount');
+  assert.equal(result.accDebit.acc_exp_wages, 125, 'legacy slaughter expense posting must remain intact');
+}
+console.log('Passed 10 warehouse and batch-expense regression checks.');
