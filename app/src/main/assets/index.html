@@ -3779,7 +3779,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const itemId=document.getElementById('f-bat-input-item').value,warehouseId=document.getElementById('f-bat-input-wh').value,qty=Number(document.getElementById('f-bat-input-qty').value||0);
       const stock=calcWarehouse('','',warehouseId).find(x=>x.id===itemId);
       const available=Number(stock?.closeQty||0)+(old?.inputMaterial?.itemId===itemId&&(old.inputMaterial.warehouseId||'wh_main')===warehouseId?Number(old.inputMaterial.qty||0):0);
-      const unitCost=Number(stock?.unitCost||0),coldUnitCost=Number(stock?.closeQty||0)>0?Number(stock?.coldStockValue||0)/Number(stock.closeQty):0;
+      const unitCost=Number(stock?.unitCost||0),coldUnitCost=Number(stock?.closeQty||0)>0?Number(stock?.coldStockValue||0)/Number(stock.closeQty):0,usdUnitCost=Number(stock?.unknownUsdQty||0)<=0.00000001&&stock?.usdUnitCost!==null&&stock?.usdUnitCost!==undefined?Number(stock.usdUnitCost):null;
       if(!itemId)return showToast('اختر المادة الخام',true);
       if(qty<=0)return showToast('أدخل كمية المادة الخام',true);
       if(qty>available+0.0001)return showToast('الكمية تتجاوز الرصيد المتاح في المستودع المحدد: '+fmtDec(available,3),true);
@@ -3795,7 +3795,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(!expensePayAccountId||normalizeCurrency(findAccount(expensePayAccountId)?.currency)!==expenseTx.currency)return showToast('اختر صندوقاً مطابقاً لعملة المصروف',true);
       const expensesSyp=historicalAmountToSyp(expenses,expenseTx.currency,expenseTx.exchangeRate);
       if(expenses>0&&expensesSyp===null)return showToast('تعذر تحويل مصروف الذبح إلى عملة الأساس',true);
-      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'T-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),inputMaterial:{itemId,warehouseId,qty,unitCost,coldUnitCost},outputs,directExpenses:expenses,directExpensesSyp:expensesSyp||0,directExpenseCurrency:expenseTx.currency,directExpenseExchangeRate:expenseTx.exchangeRate,expensePayAccountId,sourceType:'flexible_conversion'};
+      const obj={id:editId||('bat_'+Date.now()),batchNo:document.getElementById('f-bat-no').value.trim()||'T-999',date:document.getElementById('f-bat-date').value||isoDate(0),notes:document.getElementById('f-bat-notes').value.trim(),inputMaterial:{itemId,warehouseId,qty,unitCost,coldUnitCost,usdUnitCost},outputs,directExpenses:expenses,directExpensesSyp:expensesSyp||0,directExpenseCurrency:expenseTx.currency,directExpenseExchangeRate:expenseTx.exchangeRate,expensePayAccountId,sourceType:'flexible_conversion'};
       if(editId)state.batches=state.batches.map(x=>x.id===editId?obj:x);else state.batches.push(obj);
       persistState();closeModal();renderApp();showToast('تم حفظ التحويل: خصم الخام وإضافة النواتج دون إنشاء ذمة مورد');
     }
