@@ -1517,7 +1517,11 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         }
       });
 
-      (state.coldExpenses||[]).forEach(e=>applyAcc(e.payAccountId||'acc_cash',-Number(e.amount||0),e.date));
+      (state.coldExpenses||[]).forEach(e=>{
+        const amount=Number(e.amount||0);
+        applyAcc(e.payAccountId||'acc_cash',-amount,e.date);
+        applyAcc('acc_inv_cold',amount,e.date);
+      });
 
       const cashBal = accBal['acc_cash'] || 0;
       const bankBal = accBal['acc_bank'] || 0;
@@ -2384,6 +2388,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(!(amount>0))return showToast('أدخل قيمة تبريد صحيحة',true);
       if(!warehouseList().some(w=>w.id===warehouseId))return showToast('اختر مستودعاً صحيحاً',true);
       state.coldExpenses=state.coldExpenses||[];
+      if(!state.accounts.some(a=>a.id==='acc_inv_cold'))state.accounts.push({id:'acc_inv_cold',code:'104',name:'تكلفة تبريد مخزون المستودعات',category:'الأصول المتداولة',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
+      if(!state.accounts.some(a=>a.id==='acc_cogs_cold'))state.accounts.push({id:'acc_cogs_cold',code:'502',name:'تكلفة التبريد المحملة على المبيعات',category:'تكلفة المبيعات',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
       state.coldExpenses.push({id:'cold_'+Date.now(),date:document.getElementById('f-cold-date').value||isoDate(0),warehouseId,amount,payAccountId:document.getElementById('f-cold-pay').value||'acc_cash',notes:document.getElementById('f-cold-notes').value.trim()});
       persistState();closeModal();renderApp();showToast('تم تسجيل مصروف التبريد وتحميله على المستودع المحدد');
     }
