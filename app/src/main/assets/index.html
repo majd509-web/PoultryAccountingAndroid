@@ -2430,7 +2430,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">💸 سندات القبض والدفع والمصاريف والسلف والأصول</div>
-            <button type="button" class="btn btn-sky" onclick="openVoucherModal()">+ تسجيل سند جديد</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sky" onclick="openVoucherModal()">+ تسجيل سند جديد</button><button type="button" class="btn btn-amber" onclick="openCurrencyTransferModal()">⇄ تحويل / تصريف بين الصناديق</button></div>
           </div>
           ${renderPeriodFilter()}
           <div class="tbl-wrap">
@@ -2461,7 +2461,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <td><strong>${esc(v.type)}</strong></td>
                       <td>${esc(party)}</td>
                       <td>${esc(findAccount(v.accountId)?.name || '')}</td>
-                      <td class="num ${isIn ? 'pos' : 'neg'}">${fmtNum(v.amount)}</td>
+                      <td class="num ${isIn ? 'pos' : 'neg'}">${fmtNum(v.amount)} ${currencyLabel(v.currency || 'SYP')}</td>
                       <td>${esc(v.notes || '')}</td>
                       <td style="white-space:nowrap;">
                         <button type="button" class="btn btn-ghost btn-xs" onclick="openVoucherModal('${v.id}')">تعديل</button>
@@ -3568,7 +3568,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     function openVoucherModal(editId = null) {
       const v = editId ? state.vouchers.find(x => x.id === editId) : null;
       const nextNo = 'V-' + (3001 + state.vouchers.length);
-      const boxOpts = state.accounts.filter(a => ['acc_cash', 'acc_bank'].includes(a.id)).map(a => `<option value="${a.id}" ${v && v.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+      const boxOpts = cashAccountOptions(v?.currency || 'SYP', v?.accountId || 'acc_cash');
 
       openModal(
         v ? 'تعديل سند مالي' : 'تسجيل سند قبض أو دفع أو مصروف',
@@ -3585,8 +3585,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
               </select>
             </div>
             <div class="field"><label id="f-vch-party-lbl">الطرف / الحساب</label><select id="f-vch-party"></select></div>
-            <div class="field"><label>الصندوق / البنك</label><select id="f-vch-box">${boxOpts}</select></div>
-            <div class="field"><label>المبلغ</label><input id="f-vch-amt" type="number" value="${v ? Number(v.amount || 0) : 0}" /></div>
+            <div class="field"><label>العملة</label><select id="f-vch-currency" onchange="syncCurrencyCashbox('f-vch-currency','f-vch-rate','f-vch-box')"><option value="SYP" \${!v||normalizeCurrency(v.currency)==='SYP'?'selected':''}>الليرة السورية</option><option value="USD" \${v&&normalizeCurrency(v.currency)==='USD'?'selected':''}>الدولار الأمريكي</option></select></div>
+            <div class="field"><label>سعر الصرف (ليرة لكل دولار)</label><input id="f-vch-rate" type="number" min="0.000001" step="any" value="\${v?Number(v.exchangeRate||1):''}" \${!v||normalizeCurrency(v.currency)==='SYP'?'disabled':''} placeholder="أدخل السعر الفعلي"/></div>
+            <div class="field"><label>الصندوق / البنك بنفس العملة</label><select id="f-vch-box">\${boxOpts}</select></div>
+            <div class="field"><label>المبلغ</label><input id="f-vch-amt" type="number" value="\${v ? Number(v.amount || 0) : 0}" /></div>
             <div class="field" style="grid-column:1/-1;"><label>البيان والملاحظات</label><input id="f-vch-notes" value="${esc(v ? v.notes : '')}" /></div>
           </div>
         `,
@@ -3621,6 +3623,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const amount = Number(document.getElementById('f-vch-amt').value || 0);
       if (amount <= 0) return showToast('يرجى إدخال مبلغ صحيح', true);
       const type = document.getElementById('f-vch-type').value;
+      const txCurrency = readTransactionCurrency('f-vch-currency','f-vch-rate');
+      if (!txCurrency) return;
       const partyType = type === 'سند قبض من زبون' ? 'customer' : (type === 'سند دفع لمورد' ? 'supplier' : 'account');
 
       const obj = {
@@ -3632,6 +3636,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         partyId: document.getElementById('f-vch-party').value,
         accountId: document.getElementById('f-vch-box').value,
         amount,
+        currency: txCurrency.currency,
+        exchangeRate: txCurrency.exchangeRate,
         notes: document.getElementById('f-vch-notes').value.trim()
       };
 
