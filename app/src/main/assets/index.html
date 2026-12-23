@@ -1392,7 +1392,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           });
         }
       });
-      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
+      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:(amountToSyp(Number(l.price||0),p.currency||'SYP',p.exchangeRate||1)??0)},1);}));
       state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(v.date,'out',{itemId:l.itemId,wh:l.warehouseId||v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
       (state.adjustments||[]).forEach(a=>{if(a.itemId&&Number(a.qty||0)!==0)push(a.date,'adjust',{itemId:a.itemId,wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
       (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
@@ -1556,19 +1556,21 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
       state.salesInvoices.forEach(inv => {
         const total = (inv.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
+        const totalSyp = amountToSyp(total, inv.currency || 'SYP', inv.exchangeRate || 1);
         const paid = inv.paymentType === 'نقدي' ? total : Number(inv.paidAmount || 0);
-        const rem = Math.max(0, total - paid);
+        const paidSyp = amountToSyp(paid, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || inv.exchangeRate || 1);
+        const rem = Math.max(0, Number(totalSyp || 0) - Number(paidSyp || 0));
 
-        if (inPeriod(inv.date, fromD, toD)) periodSales += total;
-        applyAcc('acc_rev_sales', total, inv.date);
+        if (inPeriod(inv.date, fromD, toD)) periodSales += Number(totalSyp || 0);
+        applyAcc('acc_rev_sales', Number(totalSyp || 0), inv.date);
         if (paid > 0) applyAcc(inv.payAccount || 'acc_cash', paid, inv.date);
 
         const c = cusMap[inv.customerId];
         if (c) {
           if (fromD && inv.date < fromD) c.openBal += rem;
           else if (inPeriod(inv.date, fromD, toD)) {
-            c.periodInv += total;
-            c.periodRec += paid;
+            c.periodInv += Number(totalSyp || 0);
+            c.periodRec += Number(paidSyp || 0);
           }
           if (!toD || inv.date <= toD) c.closeBal += rem;
         }
@@ -1576,19 +1578,21 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
       state.purchaseInvoices.forEach(inv => {
         const total = (inv.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
+        const totalSyp = amountToSyp(total, inv.currency || 'SYP', inv.exchangeRate || 1);
         const paid = inv.paymentType === 'نقدي' ? total : Number(inv.paidAmount || 0);
-        const rem = Math.max(0, total - paid);
+        const paidSyp = amountToSyp(paid, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || inv.exchangeRate || 1);
+        const rem = Math.max(0, Number(totalSyp || 0) - Number(paidSyp || 0));
 
-        if (inPeriod(inv.date, fromD, toD)) periodPurchases += (inv.lines || []).reduce((sum,l)=>sum+(l.itemId && findItem(l.itemId) ? Number(l.qty||0)*Number(l.price||0) : 0),0);
-        applyAcc(inv.targetAccountId || 'acc_cogs_live', total, inv.date);
+        if (inPeriod(inv.date, fromD, toD)) periodPurchases += (inv.lines || []).reduce((sum,l)=>sum+(l.itemId && findItem(l.itemId) ? Number(amountToSyp(Number(l.qty||0)*Number(l.price||0),inv.currency||'SYP',inv.exchangeRate||1)||0) : 0),0);
+        applyAcc(inv.targetAccountId || 'acc_cogs_live', Number(totalSyp || 0), inv.date);
         if (paid > 0) applyAcc(inv.payAccount || 'acc_cash', -paid, inv.date);
 
         const s = supMap[inv.supplierId];
         if (s) {
           if (fromD && inv.date < fromD) s.openBal += rem;
           else if (inPeriod(inv.date, fromD, toD)) {
-            s.periodInv += total;
-            s.periodPay += paid;
+            s.periodInv += Number(totalSyp || 0);
+            s.periodPay += Number(paidSyp || 0);
           }
           if (!toD || inv.date <= toD) s.closeBal += rem;
         }
@@ -1596,25 +1600,26 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
       state.vouchers.forEach(v => {
         const amt = Number(v.amount || 0);
+        const amtSyp = amountToSyp(amt, v.currency || 'SYP', v.exchangeRate || 1);
         if (v.type === 'سند قبض من زبون') {
           applyAcc(v.accountId || 'acc_cash', amt, v.date);
           const c = cusMap[v.partyId];
           if (c) {
-            if (fromD && v.date < fromD) c.openBal -= amt;
-            else if (inPeriod(v.date, fromD, toD)) c.periodRec += amt;
-            if (!toD || v.date <= toD) c.closeBal -= amt;
+            if (fromD && v.date < fromD) c.openBal -= Number(amtSyp || 0);
+            else if (inPeriod(v.date, fromD, toD)) c.periodRec += Number(amtSyp || 0);
+            if (!toD || v.date <= toD) c.closeBal -= Number(amtSyp || 0);
           }
         } else if (v.type === 'سند دفع لمورد') {
           applyAcc(v.accountId || 'acc_cash', -amt, v.date);
           const s = supMap[v.partyId];
           if (s) {
-            if (fromD && v.date < fromD) s.openBal -= amt;
-            else if (inPeriod(v.date, fromD, toD)) s.periodPay += amt;
-            if (!toD || v.date <= toD) s.closeBal -= amt;
+            if (fromD && v.date < fromD) s.openBal -= Number(amtSyp || 0);
+            else if (inPeriod(v.date, fromD, toD)) s.periodPay += Number(amtSyp || 0);
+            if (!toD || v.date <= toD) s.closeBal -= Number(amtSyp || 0);
           }
         } else {
           applyAcc(v.accountId || 'acc_cash', -amt, v.date);
-          applyAcc(v.partyId, amt, v.date);
+          applyAcc(v.partyId, Number(amtSyp || 0), v.date);
         }
       });
 
@@ -1625,6 +1630,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       });
 
       const cashBal = accBal['acc_cash'] || 0;
+      const cashUsdBal = accBal['acc_cash_usd'] || 0;
       const bankBal = accBal['acc_bank'] || 0;
       const totalReceivables = Object.values(cusMap).reduce((s, c) => s + c.closeBal, 0);
       const totalPayables = Object.values(supMap).reduce((s, x) => s + x.closeBal, 0);
@@ -1675,6 +1681,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         cusMap,
         supMap,
         cashBal,
+        cashUsdBal,
         bankBal,
         totalReceivables,
         totalPayables,
