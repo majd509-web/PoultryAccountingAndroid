@@ -1,0 +1,84 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+const start = html.indexOf('    function generalConvertAmount');
+const end = html.indexOf('    function viewStatementsAndJournal()', start);
+assert(start >= 0 && end > start, 'general report helpers must exist in the app');
+const source = html.slice(start, end);
+
+const state = {
+  accounts: [
+    { id: 'root', code: '6', name: 'المصاريف', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'wages', parentId: 'root', code: '601', name: 'الأجور', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'cash', code: '101', name: 'صندوق الليرة', opening: 0, currency: 'SYP', nature: 'مدين' },
+    { id: 'rev', code: '401', name: 'المبيعات', opening: 0, nature: 'دائن' },
+    { id: 'expense', parentId: 'root', code: '602', name: 'مصاريف أخرى', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'child', parentId: 'expense', code: '6021', name: 'فرع فرعي', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' }
+  ],
+  customers: [{ id: 'c1', name: 'زبون', opening: 150000, openingCurrency: 'SYP', openingExchangeRate: 15000 }],
+  suppliers: [{ id: 's1', name: 'مورد', opening: 0 }],
+  salesInvoices: [{
+    id: 'sale1', invNo: 'S1', customerId: 'c1', date: '2026-12-10',
+    currency: 'USD', exchangeRate: 15000, paidAmount: 300000,
+    paidCurrency: 'SYP', paidExchangeRate: 15000, payAccount: 'cash',
+    lines: [{ qty: 1, price: 100 }]
+  }],
+  purchaseInvoices: [{
+    id: 'purchase1', invNo: 'P1', supplierId: 's1', date: '2026-12-10',
+    currency: 'USD', exchangeRate: 15000, paidAmount: 10,
+    paidCurrency: 'USD', paidExchangeRate: 15000, payAccount: 'cash',
+    targetAccountId: 'expense', lines: [{ qty: 1, price: 50 }]
+  }],
+  vouchers: [
+    { id: 'receipt1', vchNo: 'R1', type: 'سند قبض من زبون', partyId: 'c1', accountId: 'cash', date: '2026-12-12', amount: 10, currency: 'USD', exchangeRate: 15000 },
+    { id: 'expense1', vchNo: 'E1', type: 'سند مصروف / سلفة / أصل', partyId: 'child', accountId: 'cash', date: '2026-12-12', amount: 150000, currency: 'SYP', exchangeRate: 15000 }
+  ],
+  batches: [{ id: 'batch1', batchNo: 'B1', date: '2026-12-12', directExpenses: 5, directExpenseCurrency: 'USD', directExpenseExchangeRate: 15000, expensePayAccountId: 'cash' }],
+  coldExpenses: [{ id: 'cold1', date: '2026-12-12', amount: 2, currency: 'USD', exchangeRate: 15000, payAccountId: 'cash', warehouseId: 'wh1' }],
+  currencyTransfers: [],
+  transfers: []
+};
+
+const normalizeCurrency = c => c === 'USD' ? 'USD' : 'SYP';
+const findAccount = id => state.accounts.find(a => a.id === id);
+const findCustomer = id => state.customers.find(a => a.id === id);
+const findSupplier = id => state.suppliers.find(a => a.id === id);
+const accountDescendants = (id, seen = new Set()) => {
+  state.accounts.filter(a => a.parentId === id && !seen.has(a.id)).forEach(a => {
+    seen.add(a.id);
+    accountDescendants(a.id, seen);
+  });
+  return seen;
+};
+const analyzeBatch = () => ({ liveCost: 0 });
+const warehouseList = () => [{ id: 'wh1', name: 'البراد' }];
+
+const helpers = new Function(
+  'state', 'normalizeCurrency', 'findAccount', 'findCustomer',
+  'findSupplier', 'accountDescendants', 'analyzeBatch', 'warehouseList',
+  source + '\nreturn {generalPartyRows,generalAccountTreeRows,generalExpenseRows};'
+)(state, normalizeCurrency, findAccount, findCustomer, findSupplier, accountDescendants, analyzeBatch, warehouseList);
+
+let rows = helpers.generalPartyRows('customers', '2026-12-01', '2026-12-31', 'USD');
+assert.equal(rows[0].opening, 10, 'opening SYP balance must use its stored historical rate');
+assert.equal(rows[0].periodInvoices, 100, 'USD invoice must remain USD');
+assert.equal(rows[0].periodPayments, 30, 'SYP and USD payments must each use their own stored rates');
+assert.equal(rows[0].close, 80, 'customer closing balance must reconcile');
+
+rows = helpers.generalPartyRows('suppliers', '2026-12-01', '2026-12-31', 'USD');
+assert.equal(rows[0].close, 40, 'supplier closing balance must reconcile');
+
+state.salesInvoices[0].exchangeRate = 0;
+rows = helpers.generalPartyRows('customers', '2026-12-01', '2026-12-31', 'USD');
+assert(rows[0].missing.length > 0, 'missing historical FX must be flagged, not guessed');
+
+const accountRows = helpers.generalAccountTreeRows('root', '2026-12-01', '2026-12-31', 'USD');
+assert(accountRows.some(r => r.id === 'expense' && r.close === 10), 'parent branch must aggregate nested child postings');
+assert(accountRows.some(r => r.id === 'wages'), 'all direct children of selected parent must be listed');
+
+const expenseRows = helpers.generalExpenseRows('2026-12-01', '2026-12-31', 'USD', 'root');
+assert(expenseRows.some(r => r.label === 'E1' && r.amount === 10), 'expense voucher must be converted at its own historical rate');
+assert(expenseRows.some(r => r.kind === 'ذبح وتقطيع' && r.amount === 5), 'slaughter expenses must appear in the general expense report');
+
+console.log('Passed general reports tests: customer/supplier balances, historical FX, account-tree aggregation and expenses.');
