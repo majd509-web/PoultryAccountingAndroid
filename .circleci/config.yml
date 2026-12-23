@@ -1,4 +1,4 @@
-# Build and verify separate Windows ia32 and x64 installers.
+# CircleCI entry point: build the current desktop feature branch for both architectures.
 version: 2.1
 
 orbs:
@@ -12,16 +12,22 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Get Windows desktop source
+          name: Fetch feature branch
           command: |
-            git fetch origin windows-desktop-exe
-            git checkout windows-desktop-exe
+            git fetch origin fix/cold-storage-costing-and-updater
+            git checkout fix/cold-storage-costing-and-updater
             git rev-parse --short HEAD
       - run:
           name: Check Node and npm
           command: |
             node --version
             npm --version
+      - run:
+          name: Validate embedded JavaScript syntax
+          command: node scripts/validate-inline-js.cjs
+      - run:
+          name: Run warehouse cooling-cost regression tests
+          command: node scripts/test-cold-costing.cjs
       - run:
           name: Install dependencies
           command: npm install
