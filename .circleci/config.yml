@@ -26,6 +26,9 @@ jobs:
           name: Validate embedded JavaScript syntax
           command: node scripts/validate-inline-js.cjs
       - run:
+          name: Validate desktop updater JavaScript syntax
+          command: node scripts/validate-desktop-js.cjs
+      - run:
           name: Run warehouse cooling-cost regression tests
           command: node scripts/test-cold-costing.cjs
       - run:
