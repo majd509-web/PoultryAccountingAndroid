@@ -22,6 +22,9 @@ jobs:
           name: Test warehouse cooling-costing calculations
           command: node scripts/test-cold-costing.cjs
       - run:
+          name: Test multi-currency invoice and payment ledger
+          command: node scripts/test-multi-currency.cjs
+      - run:
           name: Test offline local updater validation
           command: node scripts/test-local-updater.cjs
       - run:
