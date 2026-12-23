@@ -2,6 +2,9 @@ name: Build Windows EXE
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - windows-desktop-exe
   push:
     branches:
       - windows-desktop-exe
@@ -24,8 +27,14 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Build Windows installer
+      - name: Build 32-bit and 64-bit Windows installers
         run: npm run dist:win
+      - name: Verify both installer architectures
+        shell: pwsh
+        run: |
+          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.0-ia32.exe"
+          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.0-x64.exe"
+          if (-not $x86 -or -not $x64) { throw "Expected both ia32 and x64 installers." }
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
