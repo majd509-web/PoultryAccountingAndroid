@@ -2746,8 +2746,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const add=(label,date,amount,currency,rate,sign)=>{
           const value=generalConvertAmount(amount,currency,rate,target);
           if(value===null){missing.push(label);return;}
-          if(fromD&&date&&date<fromD)opening+=sign*value;
-          else if((!fromD||!date||date>=fromD)&&(!toD||!date||date<=toD)){
+          if(!date||(fromD&&date<fromD))opening+=sign*value;
+          else if((!fromD||date>=fromD)&&(!toD||date<=toD)){
             if(sign>0)periodInvoices+=value;else periodPayments+=value;
           }
         };
@@ -2791,8 +2791,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       (state.coldExpenses||[]).forEach(e=>{push(e.payAccountId||'acc_cash',e.date,-e.amount,e.currency,e.exchangeRate,'دفع تبريد '+e.id);push('acc_inv_cold',e.date,e.amount,e.currency,e.exchangeRate,'تكلفة تبريد '+e.id);});
       (state.currencyTransfers||[]).forEach(t=>{
         push(t.fromAccountId,t.date,-t.sourceAmount,t.fromCurrency,t.fromCurrency===t.toCurrency?1:t.exchangeRate,'تحويل صادر '+t.id);
-        const reverseRate=t.fromCurrency===t.toCurrency?1:(t.fromCurrency==='USD'?1/Number(t.exchangeRate||0):Number(t.exchangeRate||0));
-        push(t.toAccountId,t.date,t.targetAmount,t.toCurrency,reverseRate,'تحويل وارد '+t.id);
+        const targetRate=t.fromCurrency===t.toCurrency?1:Number(t.exchangeRate||0);
+        push(t.toAccountId,t.date,t.targetAmount,t.toCurrency,targetRate,'تحويل وارد '+t.id);
       });
       (state.transfers||[]).forEach(t=>{if(Number(t.coldStorageCost||0)>0)push('acc_inv_cold',t.date,t.coldStorageCost,'SYP',0,'تبريد مناقلة '+t.id);});
       return events;
@@ -2806,16 +2806,20 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         selected.forEach(e=>{
           const value=generalConvertAmount(e.amount,e.currency,e.rate,target);
           if(value===null){missing.push(e.label);return;}
-          if(fromD&&e.date&&e.date<fromD)opening+=value;
-          else if((!fromD||!e.date||e.date>=fromD)&&(!toD||!e.date||e.date<=toD)){if(value>=0)periodDebit+=value;else periodCredit+=Math.abs(value);}
+          if(!e.date||(fromD&&e.date<fromD))opening+=value;
+          else if((!fromD||e.date>=fromD)&&(!toD||e.date<=toD)){
+            const account=findAccount(e.accountId);
+            if((account?.nature||'مدين')==='دائن'){if(value>=0)periodCredit+=value;else periodDebit+=Math.abs(value);}
+            else{if(value>=0)periodDebit+=value;else periodCredit+=Math.abs(value);}
+          }
           if(!toD||!e.date||e.date<=toD)close+=value;
         });
         return {id:child.id,code:child.code,name:child.name,opening,periodDebit,periodCredit,close,missing:[...new Set(missing)]};
       });
     }
     function generalExpenseRows(fromD,toD,target,parentId){
-      const children=parentId?state.accounts.filter(a=>a.parentId===parentId):state.accounts.filter(a=>['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(a.category));
-      const ids=new Set(children.flatMap(a=>[a.id,...state.accounts.filter(x=>x.parentId===a.id).map(x=>x.id)])),rows=[];
+      const roots=parentId?[findAccount(parentId)].filter(Boolean):state.accounts.filter(a=>['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(a.category));
+      const ids=new Set(roots.flatMap(a=>[a.id,...(accountDescendants(a.id)||[])])),rows=[];
       const add=(accountId,date,amount,currency,rate,label,kind)=>{
         if(!ids.has(accountId)||(fromD&&date<fromD)||(toD&&date>toD))return;
         const value=generalConvertAmount(amount,currency,rate,target);
@@ -2830,7 +2834,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     function setGeneralCurrency(v){generalCurrency=normalizeCurrency(v);renderApp();}
     function setGeneralParent(v){generalParentId=v;renderApp();}
     function viewGeneralReports(rep){
-      const parents=state.accounts.filter(a=>state.accounts.some(x=>x.parentId===a.id));
+      const parents=state.accounts.filter(a=>state.accounts.some(x=>x.parentId===a.id)&& (generalReportType!=='expenses'||[a.id,...(accountDescendants(a.id)||[])].some(id=>{const x=findAccount(id);return x&&(['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(x.category)||id==='acc_inv_cold'||id==='acc_exp_wages');})));
       if(!generalParentId&&parents.length)generalParentId=parents[0].id;
       const opts=parents.map(a=>'<option value="'+esc(a.id)+'" '+(a.id===generalParentId?'selected':'')+'>'+esc(a.code)+' - '+esc(a.name)+'</option>').join('');
       const controls='<div class="panel"><div class="panel-head"><div class="panel-title">📚 الكشوفات العامة</div><button class="btn btn-dark btn-xs no-print" onclick="window.print()">🖨️ طباعة / PDF</button></div><div class="form-2col no-print">'+
