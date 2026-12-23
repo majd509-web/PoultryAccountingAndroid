@@ -82,6 +82,13 @@ assert(accountRows.some(r => r.id === 'expense' && r.close === 60), 'parent bran
 assert(accountRows.some(r => r.id === 'acc_exp_wages'), 'all direct children of selected parent must be listed');
 assert.equal(accountRows.find(r => r.id === 'openingChild').close, 2, 'account opening balance must use its historical exchange rate');
 assert(accountRows.find(r => r.id === 'unknownOpening').missing.length > 0, 'missing opening FX must not be silently converted');
+const sypAccountRows = helpers.generalAccountTreeRows('root', '2026-12-01', '2026-12-31', 'SYP', {
+  accBal: { acc_exp_wages: 75000, expense: 900000, child: 150000, openingChild: 30000, unknownOpening: 0 },
+  accDebit: { acc_exp_wages: 75000, expense: 900000, child: 150000, openingChild: 0, unknownOpening: 0 },
+  accCredit: {}
+});
+assert.equal(sypAccountRows.find(r => r.id === 'expense').close, 900000, 'SYP account-tree balance must use the posted ledger balance');
+assert(sypAccountRows.find(r => r.id === 'unknownOpening').missing.length > 0, 'SYP account tree must flag transactions with unknown FX when needed');
 
 const expenseRows = helpers.generalExpenseRows('2026-12-01', '2026-12-31', 'USD', 'root');
 assert(expenseRows.some(r => r.label === 'E1' && r.amount === 10), 'expense voucher must be converted at its own historical rate');
