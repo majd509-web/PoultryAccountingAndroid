@@ -15,10 +15,10 @@ const state = {
     inputMaterial: { itemId: 'raw', warehouseId: 'wh_main', qty: 10, unitCost: 15000, usdUnitCost: 1 }, outputs: [] }],
   purchaseInvoices: [{ id: 'purchase1', date: '2026-12-11', currency: 'USD', exchangeRate: 15000,
     lines: [{ itemId: 'purchased', qty: 2, price: 5, warehouseId: 'wh_main' }] }],
-  salesInvoices: [], adjustments: [], transfers: [], coldExpenses: []
+  salesInvoices: [], adjustments: [], transfers: [{ id: 'tr1', date: '2026-12-12', fromWarehouseId: 'wh_main', toWarehouseId: 'wh2', coldStorageCost: 2, coldStorageCostSyp: 30000, transferCostCurrency: 'USD', transferCostExchangeRate: 15000, lines: [{ itemId: 'purchased', qty: 1 }] }], coldExpenses: []
 };
 const findItem = id => state.items.find(x => x.id === id);
-const warehouseList = () => [{ id: 'wh_main', name: 'الرئيسي' }];
+const warehouseList = () => [{ id: 'wh_main', name: 'الرئيسي' }, { id: 'wh2', name: 'البراد' }];
 const analyzeBatch = b => b.inputMaterial
   ? { totalCutsKg: 10, cutRows: [{ itemId: 'cut', warehouseId: 'wh_main', weight: 10, rev: 100 }] }
   : { totalCutsKg: 0, cutRows: [] };
@@ -44,6 +44,7 @@ assert.equal(cut.usdValue, 10, 'converted output must carry USD cost layer');
 assert.equal(cut.usdUnitCost, 1, 'converted output USD unit cost must preserve historical raw cost');
 assert.equal(purchased.usdValue, 10, 'USD purchase must retain invoice-currency cost');
 assert.equal(purchased.stockValue, 150000, 'USD purchase must retain SYP base cost at invoice rate');
+assert.equal(purchased.coldStockValue, 30000, 'USD transfer cooling must be capitalized in SYP using its saved rate');
 assert.equal(unknown.unknownUsdQty, 4, 'stock without historical FX must be flagged');
 assert.equal(unknown.usdUnitCost, null, 'unknown historical FX must not be invented');
-console.log('Stock USD historical-cost tests passed (8 assertions).');
+console.log('Stock USD historical-cost tests passed (9 assertions).');
