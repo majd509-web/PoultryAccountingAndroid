@@ -3608,11 +3608,16 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             <button type="button" class="btn btn-emerald" style="padding:12px;" onclick="exportBackupFile()">
               ⬇️ تصدير نسخة احتياطية إلى ذاكرة الجهاز (.json)
             </button>
-            ${window.AndroidBridge && typeof window.AndroidBridge.installLocalUpdate === 'function' ? `
-              <button type="button" class="btn btn-sky" style="padding:12px;" onclick="installLocalUpdate()">
-                🧩 تحديث البرنامج من ملف على الكمبيوتر (.exe)
+            ${window.AndroidBridge && typeof window.AndroidBridge.installPatchUpdate === 'function' ? `
+              <button type="button" class="btn btn-sky" style="padding:12px;" onclick="installPatchUpdate()">
+                🧩 تطبيق تحديث صغير من الكمبيوتر (.pupatch)
               </button>
-              <div class="callout">اختر ملف التحديث المطابق لمعمارية جهازك. سيحفظ البرنامج نسخة احتياطية تلقائياً قبل إغلاقه وتشغيل المثبّت. لا يحتاج التحديث إلى الإنترنت.</div>
+              <div class="callout">اختر ملف التحديث الصغير المطابق لمعمارية البرنامج. تُفحص الملفات وتُحفظ نسخة رجوع قبل التطبيق. لا يتطلب تنزيل أو تثبيت البرنامج كاملاً.</div>
+            ` : ''}
+            ${window.AndroidBridge && typeof window.AndroidBridge.installLocalUpdate === 'function' ? `
+              <details style="margin-top:8px"><summary style="cursor:pointer">تحديث تأسيسي كامل (EXE) عند الضرورة</summary>
+                <button type="button" class="btn btn-ghost" style="padding:12px;margin-top:8px" onclick="installLocalUpdate()">اختيار ملف EXE</button>
+              </details>
             ` : ''}
             <label class="btn btn-dark" style="padding:12px; cursor:pointer;">
               📂 استرداد نسخة احتياطية من الجهاز (.json)
@@ -3694,6 +3699,27 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         showToast('تم حفظ النسخة الاحتياطية وبدء مثبّت الإصدار ' + result.version + '.');
       } catch (error) {
         showToast('تعذر بدء التحديث المحلي: ' + (error.message || 'خطأ غير معروف'), true);
+      }
+    }
+
+
+    async function installPatchUpdate() {
+      if (!window.AndroidBridge || typeof window.AndroidBridge.installPatchUpdate !== 'function') {
+        showToast('تحديث الملفات الصغيرة متاح في نسخة الكمبيوتر فقط.', true);
+        return;
+      }
+      const accepted = confirm('سيتم فحص ملف التحديث وحفظ نسخة رجوع للملفات قبل التطبيق. قد يطلب Windows تأكيد صلاحية التحديث. هل تريد المتابعة؟');
+      if (!accepted) return;
+      try {
+        const result = await window.AndroidBridge.installPatchUpdate(JSON.stringify(createBackupPayload()));
+        if (result && result.canceled) return;
+        if (!result || !result.ok) {
+          showToast(result && result.error ? result.error : 'تعذر تطبيق التحديث الصغير.', true);
+          return;
+        }
+        showToast('تم تجهيز تحديث ' + result.version + '. سيغلق البرنامج لتطبيق الملفات ثم أعد تشغيله.');
+      } catch (error) {
+        showToast('تعذر تطبيق التحديث: ' + (error.message || 'خطأ غير معروف'), true);
       }
     }
 
