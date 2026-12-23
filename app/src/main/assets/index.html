@@ -2829,6 +2829,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.vouchers.filter(v=>v.type==='سند مصروف / سلفة / أصل').forEach(v=>add(v.partyId,v.date,v.amount,v.currency||'SYP',v.exchangeRate,v.notes||v.vchNo||v.id,'سند مصروف'));
       state.batches.forEach(b=>{if(Number(b.directExpenses||0)>0)add('acc_exp_wages',b.date,b.directExpenses,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate,'وجبة '+(b.batchNo||b.id),'ذبح وتقطيع');});
       (state.coldExpenses||[]).forEach(e=>add('acc_inv_cold',e.date,e.amount,e.currency||'SYP',e.exchangeRate,'تبريد '+(warehouseList().find(w=>w.id===e.warehouseId)?.name||''),'تكلفة تبريد مخزنية'));
+      (state.transfers||[]).forEach(t=>{if(Number(t.coldStorageCost||0)>0)add('acc_inv_cold',t.date,t.coldStorageCost,'SYP',0,'تكلفة تبريد مناقلة '+(t.id||''),'تكلفة تبريد مخزنية');});
       return rows.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     }
     function setGeneralReportType(v){generalReportType=v;generalParentId='';renderApp();}
@@ -2849,15 +2850,15 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         '<div class="callout">التحويل يتم بسعر الصرف المحفوظ مع كل حركة. إذا غاب السعر التاريخي، تظهر الحركة «غير متاح» ولا تُحتسب بسعر افتراضي.</div></div>';
       let body='';
       if(generalReportType==='customers'||generalReportType==='suppliers'){
-        const rows=generalPartyRows(generalReportType,dateFrom,dateTo,generalCurrency),missing=rows.filter(r=>r.missing.length).length;
+        const rows=generalPartyRows(generalReportType,dateFrom,dateTo,generalCurrency),missing=rows.filter(r=>r.missing.length).length,totals=rows.reduce((a,r)=>({opening:a.opening+r.opening,invoices:a.invoices+r.periodInvoices,payments:a.payments+r.periodPayments,close:a.close+r.close}),{opening:0,invoices:0,payments:0,close:0}),totalText=missing?'غير متاح':null;
         body='<div class="panel"><div class="panel-title">'+(generalReportType==='customers'?'كشف جميع الزبائن':'كشف جميع الموردين')+' • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>رصيد أول المدة</th><th>الفواتير</th><th>الدفعات</th><th>الرصيد الختامي</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>'+
           rows.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong></td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.opening))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodInvoices))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodPayments))+'</td><td class="num"><strong>'+(r.missing.length?'غير متاح':fmtNum(r.close))+'</strong></td><td>'+(r.missing.length?'<span class="pill pill-warn">سعر تاريخي ناقص</span>':'<span class="pill pill-ok">مكتمل</span>')+'</td><td><button class="btn btn-ghost btn-xs" onclick="openGeneralPartyStatement(\''+generalReportType+'\',\''+esc(r.id)+'\')">كشف تفصيلي</button></td></tr>').join('')+
-          (!rows.length?'<tr><td colspan="6">لا توجد بيانات.</td></tr>':'')+'</tbody></table></div><div class="panel-foot">عدد الأطراف: '+rows.length+' • حالات السعر الناقص: '+missing+'</div></div>';
+          (!rows.length?'<tr><td colspan="7">لا توجد بيانات.</td></tr>':'')+'</tbody><tfoot><tr><th>الإجمالي</th><th class="num">'+(totalText||fmtNum(totals.opening))+'</th><th class="num">'+(totalText||fmtNum(totals.invoices))+'</th><th class="num">'+(totalText||fmtNum(totals.payments))+'</th><th class="num">'+(totalText||fmtNum(totals.close))+'</th><th colspan="2"></th></tr></tfoot></table></div><div class="panel-foot">عدد الأطراف: '+rows.length+' • حالات السعر الناقص: '+missing+'</div></div>';
       }else if(generalReportType==='expenses'){
-        const rows=generalExpenseRows(dateFrom,dateTo,generalCurrency,generalParentId);
+        const rows=generalExpenseRows(dateFrom,dateTo,generalCurrency,generalParentId),missing=rows.some(r=>r.missing),total=rows.reduce((n,r)=>n+(r.missing?0:r.amount),0);
         body='<div class="panel"><div class="panel-title">كشف المصاريف والتكاليف • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الحساب</th><th>نوع الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+
           rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+esc(r.account)+'</td><td>'+esc(r.kind)+'</td><td>'+esc(r.label)+'</td><td class="num">'+(r.missing?'غير متاح':fmtNum(r.amount))+'</td></tr>').join('')+
-          (!rows.length?'<tr><td colspan="5">لا توجد حركات.</td></tr>':'')+'</tbody></table></div><div class="panel-foot">يشمل مصاريف السندات والذبح والتقطيع والتبريد المخزني.</div></div>';
+          (!rows.length?'<tr><td colspan="5">لا توجد حركات.</td></tr>':'')+'</tbody><tfoot><tr><th colspan="4">إجمالي الكشف</th><th class="num">'+(missing?'غير متاح':fmtNum(total))+'</th></tr></tfoot></table></div><div class="panel-foot">يشمل مصاريف السندات والذبح والتقطيع والتبريد المخزني ومناقلات التبريد. التبريد المخزني يظهر كتكلِفة محملة على المخزون لا كمصروف تشغيلي.</div></div>';
       }else{
         const rows=generalAccountTreeRows(generalParentId,dateFrom,dateTo,generalCurrency),parent=findAccount(generalParentId);
         body='<div class="panel"><div class="panel-title">أرصدة أبناء الفرع: '+esc(parent?.name||'')+' • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>الرمز</th><th>الحساب الابن (مع فروعه)</th><th>أول المدة</th><th>مدين الفترة</th><th>دائن الفترة</th><th>الرصيد الختامي</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>'+
