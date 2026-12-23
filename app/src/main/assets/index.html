@@ -982,7 +982,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           currency: 'ل.س'
         },
         accounts: [
-          { id: 'acc_cash', code: '101', name: 'الصندوق النقدي (الكاش)', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
+          { id: 'acc_cash', code: '101', name: 'صندوق الليرة السورية', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0, currency: 'SYP' },
+          { id: 'acc_cash_usd', code: '101.2', name: 'صندوق الدولار الأمريكي', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0, currency: 'USD' },
           { id: 'acc_bank', code: '102', name: 'البنك والحوالات', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
           { id: 'acc_inv_raw', code: '103', name: 'مخزون البضاعة', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_inv_cold', code: '104', name: 'تكلفة تبريد مخزون المستودعات', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
@@ -1003,6 +1004,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         warehouses: [{ id: 'wh_main', name: 'المستودع الرئيسي' }],
         transfers: [],
         coldExpenses: [],
+        currencyTransfers: [],
         adjustments: []
       };
     }
@@ -1160,7 +1162,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const def = getZeroState();
         return {
           settings: { ...def.settings, ...(parsed.settings || {}) },
-          accounts: Array.isArray(parsed.accounts) ? [...parsed.accounts,...def.accounts.filter(d=>['acc_inv_raw','acc_inv_cold','acc_cogs_cold'].includes(d.id)&&!parsed.accounts.some(a=>a.id===d.id))] : def.accounts,
+          accounts: Array.isArray(parsed.accounts) ? [...parsed.accounts,...def.accounts.filter(d=>['acc_cash_usd','acc_inv_raw','acc_inv_cold','acc_cogs_cold'].includes(d.id)&&!parsed.accounts.some(a=>a.id===d.id))] : def.accounts,
           items: Array.isArray(parsed.items) ? parsed.items : [],
           customers: Array.isArray(parsed.customers) ? parsed.customers : [],
           suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : [],
@@ -1194,6 +1196,38 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(hasStockLines&&inv.targetAccountId==='acc_cogs_live') inv.targetAccountId='acc_inv_raw';
     });
     if(!Array.isArray(state.coldExpenses)) state.coldExpenses=[];
+    if(!Array.isArray(state.currencyTransfers)) state.currencyTransfers=[];
+    state.settings.baseCurrency = 'SYP';
+    // All pre-existing records are legacy SYP records. Never revalue or rewrite their amounts.
+    state.accounts.forEach(a => {
+      if (a.id === 'acc_cash' || a.id === 'acc_bank') a.currency = 'SYP';
+      if (a.id === 'acc_cash_usd') a.currency = 'USD';
+      if (!a.currency) a.currency = 'SYP';
+    });
+    (state.salesInvoices||[]).forEach(x => {
+      if (!x.currency) x.currency = 'SYP';
+      if (!(Number(x.exchangeRate)>0)) x.exchangeRate = 1;
+      if (!x.paidCurrency) x.paidCurrency = x.currency;
+      if (!(Number(x.paidExchangeRate)>0)) x.paidExchangeRate = x.exchangeRate;
+    });
+    (state.purchaseInvoices||[]).forEach(x => {
+      if (!x.currency) x.currency = 'SYP';
+      if (!(Number(x.exchangeRate)>0)) x.exchangeRate = 1;
+      if (!x.paidCurrency) x.paidCurrency = x.currency;
+      if (!(Number(x.paidExchangeRate)>0)) x.paidExchangeRate = x.exchangeRate;
+    });
+    (state.vouchers||[]).forEach(x => {
+      if (!x.currency) x.currency = 'SYP';
+      if (!(Number(x.exchangeRate)>0)) x.exchangeRate = 1;
+    });
+    (state.customers||[]).forEach(x => {
+      if (!x.openingCurrency) x.openingCurrency = 'SYP';
+      if (!(Number(x.openingExchangeRate)>0)) x.openingExchangeRate = 1;
+    });
+    (state.suppliers||[]).forEach(x => {
+      if (!x.openingCurrency) x.openingCurrency = 'SYP';
+      if (!(Number(x.openingExchangeRate)>0)) x.openingExchangeRate = 1;
+    });
     let activeTab = 'dashboard';
     let simpleMode = localStorage.getItem('poultry_simple_mode') !== 'false';
     let dateFrom = isoDate(-30);
@@ -1233,6 +1267,36 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if (fromD && dStr < fromD) return false;
       if (toD && dStr > toD) return false;
       return true;
+    }
+
+    // Multi-currency foundation: SYP is the accounting/base currency.
+    // Every USD transaction stores its own historical SYP-per-USD rate.
+    const CURRENCY_CODES = Object.freeze({ SYP: 'ليرة سورية', USD: 'دولار أمريكي' });
+    function normalizeCurrency(value) { return value === 'USD' ? 'USD' : 'SYP'; }
+    function currencyRate(currency, rate) {
+      const code = normalizeCurrency(currency);
+      if (code === 'SYP') return 1;
+      const n = Number(rate);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    function amountToSyp(amount, currency = 'SYP', rate = 1) {
+      const n = Number(amount || 0), code = normalizeCurrency(currency), fx = currencyRate(code, rate);
+      if (!Number.isFinite(n) || (code === 'USD' && !fx)) return null;
+      return code === 'USD' ? n * fx : n;
+    }
+    function amountFromSyp(amountSyp, currency = 'SYP', rate = 1) {
+      const n = Number(amountSyp || 0), code = normalizeCurrency(currency), fx = currencyRate(code, rate);
+      if (!Number.isFinite(n) || (code === 'USD' && !fx)) return null;
+      return code === 'USD' ? n / fx : n;
+    }
+    function convertCurrencyAmount(amount, fromCurrency, toCurrency, rateSypPerUsd) {
+      const base = amountToSyp(amount, fromCurrency, rateSypPerUsd);
+      return base === null ? null : amountFromSyp(base, toCurrency, rateSypPerUsd);
+    }
+    function cashAccountOptions(currency = 'SYP', selectedId = '') {
+      const code = normalizeCurrency(currency);
+      return state.accounts.filter(a => ['acc_cash', 'acc_bank', 'acc_cash_usd'].includes(a.id) && normalizeCurrency(a.currency) === code)
+        .map(a => '<option value="' + esc(a.id) + '" ' + (a.id === selectedId ? 'selected' : '') + '>' + esc(a.name) + '</option>').join('');
     }
 
     function showToast(msg, isErr = false) {
