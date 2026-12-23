@@ -2745,7 +2745,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const rows=[['—','—','رصيد افتتاحي','—','—','—','—','—',fmtNum(bal)]];
         lines.forEach(l=>{
           bal+=l.delta;
-          const paymentRow=/دفعة|سند قبض|سند دفع/.test(l.kind);
+          const paymentRow=Number(l.paid||0)>0&&!Number(l.qty||0);
           rows.push([l.date,l.docNo,l.kind,l.itemName,l.qty?fmtDec(l.qty,1)+' '+l.unit:'—',l.price?fmtNum(l.price):'—',l.total?fmtNum(l.total):'—',paymentRow&&l.paid?fmtNum(l.paid):'—',fmtNum(bal)]);
         });
         const headers=['التاريخ','رقم المستند','نوع الحركة','الصنف / البيان','الكمية','السعر','الإجمالي','المدفوع','الرصيد التراكمي'];
