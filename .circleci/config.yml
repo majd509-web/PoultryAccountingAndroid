@@ -1,0 +1,31 @@
+version: 2.1
+
+orbs:
+  win: circleci/windows@5.0
+
+jobs:
+  build-windows-installer:
+    executor:
+      name: win/default
+      size: medium
+    steps:
+      - checkout
+      - run:
+          name: Check Node and npm
+          command: |
+            node --version
+            npm --version
+      - run:
+          name: Install dependencies
+          command: npm install
+      - run:
+          name: Build Windows installer
+          command: npm run dist:win
+      - store_artifacts:
+          path: release
+          destination: windows-installer
+
+workflows:
+  build-windows:
+    jobs:
+      - build-windows-installer
