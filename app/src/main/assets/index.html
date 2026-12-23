@@ -1002,6 +1002,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         vouchers: [],
         warehouses: [{ id: 'wh_main', name: 'المستودع الرئيسي' }],
         transfers: [],
+        coldExpenses: [],
         adjustments: []
       };
     }
@@ -1190,6 +1191,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const hasStockLines=Array.isArray(inv.lines)&&inv.lines.length>0&&inv.lines.every(line=>line.itemId&&state.items.some(item=>item.id===line.itemId));
       if(hasStockLines&&inv.targetAccountId==='acc_cogs_live') inv.targetAccountId='acc_inv_raw';
     });
+    if(!Array.isArray(state.coldExpenses)) state.coldExpenses=[];
     let activeTab = 'dashboard';
     let simpleMode = localStorage.getItem('poultry_simple_mode') !== 'false';
     let dateFrom = isoDate(-30);
@@ -1282,73 +1284,101 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
     function calcWarehouse(fromD='',toD='',warehouseId='') {
       warehouseList();
+      const events=[];let seq=0;
+      const push=(date,kind,data={},priority=3)=>events.push({date:date||'0000-00-00',priority,seq:seq++,kind,...data});
+      state.items.forEach(item=>{
+        const openingQty=Number(item.openingQty||0);
+        if(openingQty>0)push('0000-00-00','in',{itemId:item.id,wh:'wh_main',qty:openingQty,unitCost:Number(item.openingCost||item.wholesale||0)},0);
+      });
+      state.batches.forEach(b=>{
+        const an=analyzeBatch(b);
+        if(b.inputMaterial){
+          if(b.inputMaterial.itemId)push(b.date,'out',{itemId:b.inputMaterial.itemId,wh:b.inputMaterial.warehouseId||'wh_main',qty:Number(b.inputMaterial.qty||0)},2);
+          an.cutRows.forEach(c=>{if(c.itemId&&Number(c.weight||0)>0)push(b.date,'in',{itemId:c.itemId,wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:Number(c.unitCost||0),coldValue:Number(b.inputMaterial.coldUnitCost||0)*Number(b.inputMaterial.qty||0)*Number(c.weight||0)/Math.max(0.000001,an.totalCutsKg)},3);});
+        }else{
+          const wh=b.warehouseId||'wh_main';
+          if(b.sourceType==='raw_stock'&&Number(b.liveWeight||0)>0)push(b.date,'out',{itemId:'itm_live',wh,qty:Number(b.liveWeight||0)},2);
+          an.cutRows.forEach(c=>{if(c.itemId&&Number(c.weight||0)>0)push(b.date,'in',{itemId:c.itemId,wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
+        }
+      });
+      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
+      state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(v.date,'out',{itemId:l.itemId,wh:l.warehouseId||v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
+      (state.adjustments||[]).forEach(a=>{if(a.itemId&&Number(a.qty||0)!==0)push(a.date,'adjust',{itemId:a.itemId,wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
+      (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
+        if(!l.itemId||Number(l.qty||0)<=0)return;
+        const totalQty=(t.lines||[]).reduce((n,x)=>n+Number(x.qty||0),0);
+        push(t.date,'transfer',{itemId:l.itemId,from:t.fromWarehouseId||'wh_main',to:t.toWarehouseId||'wh_main',qty:Number(l.qty),coldCost:Number(t.coldStorageCost||0)*(totalQty>0?Number(l.qty||0)/totalQty:0)});
+      }));
+      (state.coldExpenses||[]).forEach(e=>{if(Number(e.amount||0)>0)push(e.date,'coldExpense',{wh:e.warehouseId||'wh_main',amount:Number(e.amount||0)},2.5);});
+      events.sort((a,b)=>a.date.localeCompare(b.date)||a.priority-b.priority||a.seq-b.seq);
+      const balances={},pendingCold={};
+      const ensure=(wh,itemId)=>{
+        if(!balances[wh])balances[wh]={};
+        return balances[wh][itemId]||(balances[wh][itemId]={qty:0,value:0,coldValue:0});
+      };
+      const warehouseItems=wh=>Object.values(balances[wh]||{});
+      const warehouseQty=wh=>warehouseItems(wh).reduce((n,x)=>n+x.qty,0);
+      const warehouseCold=wh=>warehouseItems(wh).reduce((n,x)=>n+x.coldValue,0)+Number(pendingCold[wh]||0);
+      const rebalance=wh=>{
+        const qty=warehouseQty(wh),pool=warehouseCold(wh);
+        if(qty<=0){pendingCold[wh]=pool;return;}
+        pendingCold[wh]=0;
+        Object.values(balances[wh]||{}).forEach(x=>{x.coldValue=pool*x.qty/qty;});
+      };
+      const snapshot=()=>{
+        const copy={};
+        Object.keys(balances).forEach(wh=>{copy[wh]={};Object.keys(balances[wh]).forEach(id=>copy[wh][id]={...balances[wh][id]});});
+        return copy;
+      };
+      let openingSnapshot=fromD?null:snapshot(),closeSnapshot=null;
+      const apply=e=>{
+        if(e.kind==='in'){
+          const x=ensure(e.wh,e.itemId),q=Math.max(0,e.qty);
+          x.qty+=q;x.value+=q*Math.max(0,Number(e.unitCost||0));x.coldValue+=Math.max(0,Number(e.coldValue||0));
+          rebalance(e.wh);
+        }else if(e.kind==='out'){
+          const x=ensure(e.wh,e.itemId),q=Math.min(Math.max(0,e.qty),Math.max(0,x.qty)),ratio=x.qty>0?q/x.qty:0;
+          x.qty-=q;x.value=Math.max(0,x.value*(1-ratio));x.coldValue=Math.max(0,x.coldValue*(1-ratio));
+          rebalance(e.wh);
+        }else if(e.kind==='adjust'){
+          const x=ensure(e.wh,e.itemId),q=Number(e.qty||0);
+          if(q>0){const avg=x.qty>0?x.value/x.qty:Number(findItem(e.itemId)?.openingCost||findItem(e.itemId)?.wholesale||0);x.qty+=q;x.value+=q*avg;}
+          else{const take=Math.min(-q,Math.max(0,x.qty)),ratio=x.qty>0?take/x.qty:0;x.qty-=take;x.value=Math.max(0,x.value*(1-ratio));x.coldValue=Math.max(0,x.coldValue*(1-ratio));}
+          rebalance(e.wh);
+        }else if(e.kind==='transfer'){
+          const src=ensure(e.from,e.itemId),dst=ensure(e.to,e.itemId),q=Math.min(Math.max(0,e.qty),Math.max(0,src.qty)),ratio=src.qty>0?q/src.qty:0;
+          const movedValue=src.value*ratio,movedCold=src.coldValue*ratio;
+          src.qty-=q;src.value=Math.max(0,src.value-movedValue);src.coldValue=Math.max(0,src.coldValue-movedCold);
+          dst.qty+=q;dst.value+=movedValue;dst.coldValue+=movedCold+Math.max(0,e.coldCost||0);
+          rebalance(e.from);rebalance(e.to);
+        }else if(e.kind==='coldExpense'){
+          const wh=e.wh;
+          if(warehouseQty(wh)>0){pendingCold[wh]=Number(pendingCold[wh]||0)+e.amount;rebalance(wh);}
+          else pendingCold[wh]=Number(pendingCold[wh]||0)+e.amount;
+        }
+      };
+      events.forEach(e=>{
+        if(fromD&&!openingSnapshot&&e.date>=fromD)openingSnapshot=snapshot();
+        if(toD&&e.date>toD)return;
+        apply(e);
+      });
+      if(!openingSnapshot)openingSnapshot=snapshot();
+      closeSnapshot=snapshot();
+      const snapValue=(snap,wh,itemId,key)=>{
+        const x=snap?.[wh]?.[itemId];
+        return x?Number(x[key]||0):0;
+      };
+      const sumSnapshot=(snap,itemId,key)=>{
+        let n=0;Object.keys(snap||{}).forEach(wh=>{n+=snapValue(snap,wh,itemId,key);});return n;
+      };
       const result=[];
       state.items.forEach(item=>{
-        const events=[];
-        let seq=0;
-        const push=(date,kind,data={},priority=3)=>events.push({date:date||'0000-00-00',priority,seq:seq++,kind,...data});
-        state.batches.forEach(b=>{
-          const an=analyzeBatch(b);
-          if(b.inputMaterial){
-            if(b.inputMaterial.itemId===item.id)push(b.date,'out',{wh:b.inputMaterial.warehouseId||'wh_main',qty:Number(b.inputMaterial.qty||0)},2);
-            an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:Number(c.unitCost||0),coldUnitCost:Number(b.inputMaterial.coldUnitCost||0)*Number(b.inputMaterial.qty||0)/Math.max(0.000001,an.totalCutsKg)},3);});
-          }else{
-            const wh=b.warehouseId||'wh_main';
-            if(b.sourceType==='raw_stock'&&item.id==='itm_live')push(b.date,'out',{wh,qty:Number(b.liveWeight||0)},2);
-            an.cutRows.forEach(c=>{if(c.itemId===item.id&&Number(c.weight||0)>0)push(b.date,'in',{wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
-          }
-        });
-        state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(p.date,'in',{wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
-        state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&Number(l.qty||0)>0)push(v.date,'out',{wh:l.warehouseId||v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
-        (state.adjustments||[]).forEach(a=>{if(a.itemId===item.id&&Number(a.qty||0)!==0)push(a.date,'adjust',{wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
-        (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
-          if(l.itemId!==item.id||Number(l.qty||0)<=0)return;
-          const totalQty=(t.lines||[]).reduce((n,x)=>n+Number(x.qty||0),0);
-          const coldCost=Number(t.coldStorageCost||0)*(totalQty>0?Number(l.qty||0)/totalQty:0);
-          push(t.date,'transfer',{from:t.fromWarehouseId||'wh_main',to:t.toWarehouseId||'wh_main',qty:Number(l.qty),coldCost});
-        }));
-        events.sort((a,b)=>a.date.localeCompare(b.date)||a.priority-b.priority||a.seq-b.seq);
-        const balances={};
-        const ensure=wh=>balances[wh]||(balances[wh]={qty:0,value:0,coldValue:0});
-        const main=ensure('wh_main');
-        main.qty=Number(item.openingQty||0);
-        main.value=main.qty*Number(item.openingCost||item.wholesale||0);main.coldValue=0;
-        let openQty=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.qty:0):main.qty),openValue=fromD?0:(warehouseId?(warehouseId==='wh_main'?main.value:0):main.value),openColdValue=0,openCaptured=!fromD;
-        const apply=e=>{
-          if(e.kind==='in'){
-            const x=ensure(e.wh),q=e.qty,c=Math.max(0,e.unitCost);
-            x.qty+=q;x.value+=q*c;x.coldValue+=q*Number(e.coldUnitCost||0);
-          }else if(e.kind==='out'){
-            const x=ensure(e.wh),q=Math.min(e.qty,Math.max(0,x.qty)),avg=x.qty>0?x.value/x.qty:0,coldPerKg=x.qty>0?x.coldValue/x.qty:0;
-            x.qty-=q;x.value=Math.max(0,x.value-q*avg);x.coldValue=Math.max(0,x.coldValue-q*coldPerKg);
-          }else if(e.kind==='adjust'){
-            const x=ensure(e.wh),q=e.qty;
-            if(q>0){const avg=x.qty>0?x.value/x.qty:Number(item.openingCost||item.wholesale||0);x.qty+=q;x.value+=q*avg;}
-            else {const take=Math.min(-q,Math.max(0,x.qty)),avg=x.qty>0?x.value/x.qty:0,coldPerKg=x.qty>0?x.coldValue/x.qty:0;x.qty-=take;x.value=Math.max(0,x.value-take*avg);x.coldValue=Math.max(0,x.coldValue-take*coldPerKg);}
-          }else if(e.kind==='transfer'){
-            const src=ensure(e.from),dst=ensure(e.to),q=Math.min(e.qty,Math.max(0,src.qty)),avg=src.qty>0?src.value/src.qty:0,coldPerKg=src.qty>0?src.coldValue/src.qty:0,moved=q*avg,movedCold=q*coldPerKg;
-            src.qty-=q;src.value=Math.max(0,src.value-moved);src.coldValue=Math.max(0,src.coldValue-movedCold);dst.qty+=q;dst.value+=moved+e.coldCost;dst.coldValue+=movedCold+e.coldCost;
-          }
-        };
-        events.forEach(e=>{
-          if(fromD&&!openCaptured&&e.date>=fromD){
-            const x=warehouseId?ensure(warehouseId):null;
-            openQty=x?x.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
-            openValue=x?x.value:Object.values(balances).reduce((n,v)=>n+v.value,0);openColdValue=x?x.coldValue:Object.values(balances).reduce((n,v)=>n+v.coldValue,0);
-            openCaptured=true;
-          }
-          if(toD&&e.date>toD)return;
-          apply(e);
-        });
-        if(!openCaptured){
-          const x=warehouseId?ensure(warehouseId):null;
-          openQty=x?x.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
-          openValue=x?x.value:Object.values(balances).reduce((n,v)=>n+v.value,0);
-          openColdValue=x?x.coldValue:Object.values(balances).reduce((n,v)=>n+v.coldValue,0);
-        }
-        const chosen=warehouseId?ensure(warehouseId):null;
-        const closeQty=chosen?chosen.qty:Object.values(balances).reduce((n,v)=>n+v.qty,0);
-        const stockValue=chosen?chosen.value:Object.values(balances).reduce((n,v)=>n+v.value,0),coldStockValue=chosen?chosen.coldValue:Object.values(balances).reduce((n,v)=>n+v.coldValue,0);
+        const openQty=warehouseId?snapValue(openingSnapshot,warehouseId,item.id,'qty'):sumSnapshot(openingSnapshot,item.id,'qty');
+        const openValue=warehouseId?snapValue(openingSnapshot,warehouseId,item.id,'value'):sumSnapshot(openingSnapshot,item.id,'value');
+        const openColdValue=warehouseId?snapValue(openingSnapshot,warehouseId,item.id,'coldValue'):sumSnapshot(openingSnapshot,item.id,'coldValue');
+        const closeQty=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'qty'):sumSnapshot(closeSnapshot,item.id,'qty');
+        const stockValue=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'value'):sumSnapshot(closeSnapshot,item.id,'value');
+        const coldStockValue=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'coldValue'):sumSnapshot(closeSnapshot,item.id,'coldValue');
         const unitCost=closeQty>0?stockValue/closeQty:Number(item.openingCost||item.wholesale||0);
         let inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
         state.batches.forEach(b=>{const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.inputMaterial){if(b.inputMaterial.itemId===item.id&&(!warehouseId||(b.inputMaterial.warehouseId||'wh_main')===warehouseId))outCutting+=Number(b.inputMaterial.qty||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id&&(!warehouseId||(c.warehouseId||'wh_main')===warehouseId))inCutting+=Number(c.weight||0);});}else{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});}});
@@ -1484,6 +1514,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         }
       });
 
+      (state.coldExpenses||[]).forEach(e=>applyAcc(e.payAccountId||'acc_cash',-Number(e.amount||0),e.date));
+
       const cashBal = accBal['acc_cash'] || 0;
       const bankBal = accBal['acc_bank'] || 0;
       const totalReceivables = Object.values(cusMap).reduce((s, c) => s + c.closeBal, 0);
@@ -1492,7 +1524,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const wh = calcWarehouse(fromD, toD);
       const openColdValue=wh.reduce((n,i)=>n+Number(i.openColdValue||0),0);
       const closeColdValue=wh.reduce((n,i)=>n+Number(i.coldStockValue||0),0);
-      const periodColdAdded=(state.transfers||[]).filter(t=>inPeriod(t.date,fromD,toD)).reduce((n,t)=>n+Number(t.coldStorageCost||0),0);
+      const periodColdAdded=(state.transfers||[]).filter(t=>inPeriod(t.date,fromD,toD)).reduce((n,t)=>n+Number(t.coldStorageCost||0),0)+(state.coldExpenses||[]).filter(e=>inPeriod(e.date,fromD,toD)).reduce((n,e)=>n+Number(e.amount||0),0);
       const periodColdReleased=Math.max(0,openColdValue+periodColdAdded-closeColdValue);
       if(findAccount('acc_inv_cold'))accBal.acc_inv_cold=closeColdValue;
       if(findAccount('acc_inv_cold'))accCredit.acc_inv_cold=(accCredit.acc_inv_cold||0)+periodColdReleased;
@@ -2273,6 +2305,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-xs" onclick="openWarehouseModal()">+ مستودع جديد</button>
               <button type="button" class="btn btn-sky btn-xs" onclick="openTransferModal()">⇄ مناقلة بين المستودعات</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="openColdExpenseModal()">❄️ تسجيل مصروف تبريد</button>
               <button type="button" class="btn btn-emerald btn-xs" onclick="openItemModal()">+ إضافة صنف</button>
               <button type="button" class="btn btn-ghost btn-xs" onclick="openStockAdjustModal()">± تسوية جرد / تالف</button>
             </div>
@@ -2329,6 +2362,28 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(warehouseList().some(w=>w.name.trim().toLowerCase()===name.toLowerCase()))return showToast('اسم المستودع موجود مسبقاً',true);
       const id='wh_'+Date.now();state.warehouses.push({id,name,type});activeWarehouseId=id;persistState();closeModal();renderApp();showToast('تم إنشاء المستودع');
     }
+    function openColdExpenseModal(){
+      const whs=warehouseList();
+      openModal('تسجيل مصروف تبريد لمستودع',`
+        <div class="form-2col">
+          <div class="field"><label>التاريخ</label><input id="f-cold-date" type="date" value="${isoDate(0)}"/></div>
+          <div class="field"><label>المستودع المستفيد</label><select id="f-cold-wh">${whs.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>قيمة مصروف التبريد</label><input id="f-cold-amount" type="number" min="0.01" step="0.01" value="0"/></div>
+          <div class="field"><label>الدفع من</label><select id="f-cold-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
+          <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-cold-notes" placeholder="مصروف تبريد المستودع"/></div>
+        </div>
+        <div class="callout-info" style="margin-top:10px">يُخصم المبلغ من الصندوق مرة واحدة، وتُحمّل تكلفته على مخزون هذا المستودع فقط. إذا كان المستودع فارغاً تبقى التكلفة معلّقة حتى دخول البضاعة.</div>`,
+        `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-sky" onclick="saveColdExpense()">حفظ مصروف التبريد</button>`);
+    }
+    function saveColdExpense(){
+      const amount=Number(document.getElementById('f-cold-amount').value||0);
+      const warehouseId=document.getElementById('f-cold-wh').value;
+      if(!(amount>0))return showToast('أدخل قيمة تبريد صحيحة',true);
+      if(!warehouseList().some(w=>w.id===warehouseId))return showToast('اختر مستودعاً صحيحاً',true);
+      state.coldExpenses=state.coldExpenses||[];
+      state.coldExpenses.push({id:'cold_'+Date.now(),date:document.getElementById('f-cold-date').value||isoDate(0),warehouseId,amount,payAccountId:document.getElementById('f-cold-pay').value||'acc_cash',notes:document.getElementById('f-cold-notes').value.trim()});
+      persistState();closeModal();renderApp();showToast('تم تسجيل مصروف التبريد وتحميله على المستودع المحدد');
+    }
     function openTransferModal(){
       const whs=warehouseList(),items=state.items;
       if(whs.length<2)return showToast('أنشئ مستودعاً إضافياً أولاً',true);
@@ -2358,7 +2413,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     function saveTransfer(){
       const from=document.getElementById('f-tr-from').value,to=document.getElementById('f-tr-to').value,cost=Number(document.getElementById('f-tr-cost').value||0),coldCost=Number(document.getElementById('f-tr-cold-cost').value||0),date=document.getElementById('f-tr-date').value||isoDate(0);
       if(from===to)return showToast('اختر مستودعين مختلفين',true);
-      if(cost<0||coldCost<0)return showToast('تحقق من التكاليف المدخلة',true);if(coldCost>0&&!isColdWarehouse(to))return showToast('كلفة التبريد لا تسجل إلا عند المناقلة إلى مستودع براد',true);
+      if(cost<0||coldCost<0)return showToast('تحقق من التكاليف المدخلة',true);
       const lines=[],required={};
       document.querySelectorAll('.f-tr-row').forEach(row=>{const itemId=row.querySelector('.tr-item').value,qty=Number(row.querySelector('.tr-qty').value||0);if(qty>0){lines.push({itemId,qty});required[itemId]=(required[itemId]||0)+qty;}});
       if(!lines.length)return showToast('أدخل صنفاً وكمية صحيحة',true);
@@ -2366,7 +2421,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       for(const [itemId,qty] of Object.entries(required)){const row=stock.find(x=>x.id===itemId);if(!row||qty>row.closeQty+0.0001)return showToast('الكمية تتجاوز الرصيد المتاح للصنف: '+(findItem(itemId)?.name||''),true);}
       const transferId='tr_'+Date.now();
       state.transfers=state.transfers||[];
-      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,coldStorageCost:isColdWarehouse(to)?coldCost:0,notes:document.getElementById('f-tr-notes').value.trim()});
+      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,coldStorageCost:coldCost,notes:document.getElementById('f-tr-notes').value.trim()});
       const itemNames=lines.map(l=>findItem(l.itemId)?.name||l.itemId).join('، ');
       const payAccount=document.getElementById('f-tr-pay').value;
       if(cost>0){
