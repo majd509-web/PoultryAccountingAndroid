@@ -177,7 +177,7 @@ function row(state, warehouseId) {
     findItem: () => null,
     calcWarehouse: () => [{ openColdValue: 0, coldStockValue: 0, openValue: 0, stockValue: 0 }]
   };
-  const report = vm.runInNewContext(reportSource + '\\ncalcLedgerAndReports', context);
+  const report = vm.runInNewContext(reportSource + '\ncalcLedgerAndReports', context);
   const result = report('2026-01-01', '2026-01-31');
   assert.equal(result.cashBal, 875, 'batch expenses must reduce cash by exactly the expense amount');
   assert.equal(result.accDebit.acc_exp_wages, 125, 'legacy slaughter expense posting must remain intact');
