@@ -3594,6 +3594,12 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             <button type="button" class="btn btn-emerald" style="padding:12px;" onclick="exportBackupFile()">
               ⬇️ تصدير نسخة احتياطية إلى ذاكرة الجهاز (.json)
             </button>
+            ${window.AndroidBridge && typeof window.AndroidBridge.installLocalUpdate === 'function' ? `
+              <button type="button" class="btn btn-sky" style="padding:12px;" onclick="installLocalUpdate()">
+                🧩 تحديث البرنامج من ملف على الكمبيوتر (.exe)
+              </button>
+              <div class="callout">اختر ملف التحديث المطابق لمعمارية جهازك. سيحفظ البرنامج نسخة احتياطية تلقائياً قبل إغلاقه وتشغيل المثبّت. لا يحتاج التحديث إلى الإنترنت.</div>
+            ` : ''}
             <label class="btn btn-dark" style="padding:12px; cursor:pointer;">
               📂 استرداد نسخة احتياطية من الجهاز (.json)
               <input type="file" accept=".json,application/json" style="display:none;" onchange="importBackupFile(event)" />
@@ -3654,6 +3660,26 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         showToast('تم تجهيز النسخة الاحتياطية');
       } catch (e) {
         showToast('تعذر تنزيل النسخة الاحتياطية', true);
+      }
+    }
+
+    async function installLocalUpdate() {
+      if (!window.AndroidBridge || typeof window.AndroidBridge.installLocalUpdate !== 'function') {
+        showToast('ميزة التحديث المحلي متاحة في نسخة الكمبيوتر فقط.', true);
+        return;
+      }
+      const accepted = confirm('سيتم حفظ نسخة احتياطية تلقائياً، ثم اختيار ملف التحديث وتشغيله. هل تريد المتابعة؟');
+      if (!accepted) return;
+      try {
+        const result = await window.AndroidBridge.installLocalUpdate(JSON.stringify(createBackupPayload()));
+        if (result && result.canceled) return;
+        if (!result || !result.ok) {
+          showToast(result && result.error ? result.error : 'تعذر بدء التحديث.', true);
+          return;
+        }
+        showToast('تم حفظ النسخة الاحتياطية وبدء مثبّت الإصدار ' + result.version + '.');
+      } catch (error) {
+        showToast('تعذر بدء التحديث المحلي: ' + (error.message || 'خطأ غير معروف'), true);
       }
     }
 
