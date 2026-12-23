@@ -1575,15 +1575,17 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.batches.forEach(b => {
         const an = analyzeBatch(b);
         if (inPeriod(b.date, fromD, toD)) {
+          const batchExpense = Number(b.directExpenses || 0);
+        const batchExpenseSyp = Number(b.directExpensesSyp ?? historicalAmountToSyp(batchExpense,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate||0) ?? 0);
+        warnFx('مصروف ذبح/تقطيع',b.batchNo||b.id,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate);
+        if (inPeriod(b.date, fromD, toD)) {
           if (b.sourceType === 'flexible_conversion') {
-            periodBatchRaw += Number(b.directExpenses || 0);
+            periodBatchRaw += batchExpenseSyp;
           } else if (b.sourceType !== 'raw_stock') {
             periodBatchRaw += an.liveCost;
-            periodBatchExp += Number(b.directExpenses || 0);
+            periodBatchExp += batchExpenseSyp;
           }
         }
-        const batchExpense = Number(b.directExpenses || 0);
-        const batchExpenseSyp = Number(b.directExpensesSyp ?? historicalAmountToSyp(batchExpense,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate||0) ?? 0);
         if(batchExpense>0)applyAcc(b.expensePayAccountId||'acc_cash',-batchExpense,b.date);
         if (b.sourceType !== 'raw_stock' && b.sourceType !== 'flexible_conversion') {
           applyAcc('acc_cogs_live', an.liveCost, b.date);
@@ -1672,6 +1674,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
       (state.coldExpenses||[]).forEach(e=>{
         const amount=Number(e.amount||0),amountSyp=Number(e.amountSyp ?? historicalAmountToSyp(amount,e.currency||'SYP',e.exchangeRate||0) ?? 0);
+        warnFx('مصروف تبريد',e.id,e.currency||'SYP',e.exchangeRate);
         applyAcc(e.payAccountId||'acc_cash',-amount,e.date);
         applyAcc('acc_inv_cold',amountSyp,e.date);
       });
