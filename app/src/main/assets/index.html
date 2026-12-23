@@ -1639,6 +1639,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         });
       });
 
+      (state.coldExpenses||[]).forEach(e=>{
+        rows.push({date:e.date,ref:e.id,kind:'مصروف تبريد مستودع',party:warehouseName(e.warehouseId),summary:`${e.notes||'تبريد مخزون'} • ${findAccount(e.payAccountId)?.name||'الصندوق'}`,debit:Number(e.amount||0),credit:Number(e.amount||0)});
+      });
+
       state.vouchers.forEach(v => {
         let partyName = '';
         if (v.partyType === 'customer') partyName = findCustomer(v.partyId)?.name || 'زبون';
@@ -2329,6 +2333,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>من</th><th>إلى</th><th>الصنف</th><th>الكمية</th><th>تكلفة النقل</th><th>كلفة التبريد</th><th>البيان</th></tr></thead><tbody>
           ${transferRows.map(t=>(t.lines||[]).map(l=>`<tr><td>${esc(t.date)}</td><td>${esc(warehouseName(t.fromWarehouseId))}</td><td>${esc(warehouseName(t.toWarehouseId))}</td><td>${esc(findItem(l.itemId)?.name||l.itemId)}</td><td class="num">${fmtDec(l.qty,1)} كغ</td><td class="num">${fmtNum(t.transportCost||0)}</td><td class="num">${fmtNum(t.coldStorageCost||0)}</td><td>${esc(t.notes||'')}</td></tr>`).join('')).join('')||'<tr><td colspan="8">لا توجد مناقلات مسجلة.</td></tr>'}
           </tbody></table></div>
+          <div class="panel-head" style="margin-top:16px"><div class="panel-title">سجل مصاريف التبريد المستقلة</div></div>
+          <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>المستودع</th><th>المبلغ</th><th>طريقة الدفع</th><th>البيان</th></tr></thead><tbody>
+          ${(state.coldExpenses||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(warehouseName(e.warehouseId))}</td><td class="num">${fmtNum(e.amount)}</td><td>${esc(findAccount(e.payAccountId)?.name||'الصندوق')}</td><td>${esc(e.notes||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد مصاريف تبريد مستقلة مسجلة.</td></tr>'}</tbody></table></div>
           <div class="panel-head" style="margin-top:16px"><div class="panel-title">آخر تسويات الجرد والتالف</div></div>
           <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>المستودع</th><th>الصنف</th><th>الزيادة/النقص</th><th>السبب</th></tr></thead><tbody>${(state.adjustments||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,30).map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(warehouseName(a.warehouseId))}</td><td>${esc(findItem(a.itemId)?.name||a.itemId)}</td><td class="num">${Number(a.qty)>=0?'+':''}${fmtDec(a.qty,1)} كغ</td><td>${esc(a.reason||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد تسويات جرد.</td></tr>'}</tbody></table></div>
           <div class="callout" style="margin-top:10px">كلفة التبريد المدخلة عند المناقلة إلى البراد تضاف إلى قيمة المخزون وتدخل في تكلفة البضاعة عند بيعها. تكلفة النقل تبقى مصروفاً مستقلاً.</div>
@@ -2403,7 +2410,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="field"><label>من المستودع</label><select id="f-tr-from">${whs.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
           <div class="field"><label>إلى المستودع</label><select id="f-tr-to">${whs.map((w,i)=>`<option value="${esc(w.id)}" ${i===1?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
           
-          <div class="field"><label>تكلفة النقل (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div><div class="field"><label>كلفة التبريد الإجمالية (إذا كان المستودع براد)</label><input id="f-tr-cold-cost" type="number" min="0" value="0"/></div>
+          <div class="field"><label>تكلفة النقل (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div><div class="field"><label>كلفة تبريد إضافية للمستودع المستلم (اختياري)</label><input id="f-tr-cold-cost" type="number" min="0" value="0"/></div>
           <div class="field"><label>الدفع من</label><select id="f-tr-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-tr-notes"/></div>
         </div>`,
