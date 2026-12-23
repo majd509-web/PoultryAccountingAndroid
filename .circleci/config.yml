@@ -11,6 +11,11 @@ jobs:
     steps:
       - checkout
       - run:
+          name: Switch to Windows desktop build branch
+          command: |
+            git fetch origin windows-desktop-exe
+            git checkout windows-desktop-exe
+      - run:
           name: Check Node and npm
           command: |
             node --version
@@ -31,4 +36,4 @@ workflows:
       - build-windows-installer:
           filters:
             branches:
-              only: windows-desktop-exe
+              only: main
