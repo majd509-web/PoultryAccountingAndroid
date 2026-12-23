@@ -2718,24 +2718,24 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if (stmtKind === 'customer' && stmtTargetId) {
         const customer = findCustomer(stmtTargetId);
         const openingCurrency = normalizeCurrency(customer?.openingCurrency || 'SYP');
-        const openingRate = Number(customer?.openingExchangeRate || 1);
-        openingBal = amountFromSyp(amountToSyp(Number(customer?.opening||0),openingCurrency,openingRate)||0,stmtCurrency,openingRate)||0;
+        const openingRate = Number(customer?.openingExchangeRate || 0);
+        openingBal = historicalAmountFromSyp(historicalAmountToSyp(Number(customer?.opening||0),openingCurrency,openingRate)||0,stmtCurrency,openingRate)||0;
         state.salesInvoices.filter(s => s.customerId === stmtTargetId).forEach(s => {
           const totalOriginal = (s.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-          const totalSyp = amountToSyp(totalOriginal,s.currency||'SYP',s.exchangeRate||1)||0;
+          const totalSyp = historicalAmountToSyp(totalOriginal,s.currency||'SYP',s.exchangeRate||0)||0;
           const paidOriginal = s.paymentType === 'نقدي' ? totalOriginal : Number(s.paidAmount || 0);
-          const paidSyp = amountToSyp(paidOriginal,s.paidCurrency||s.currency||'SYP',s.paidExchangeRate||s.exchangeRate||1)||0;
-          const total = amountFromSyp(totalSyp,stmtCurrency,s.exchangeRate||1)||0;
-          const paid = amountFromSyp(paidSyp,stmtCurrency,s.paidExchangeRate||s.exchangeRate||1)||0;
-          const rem = amountFromSyp(Math.max(0,totalSyp-paidSyp),stmtCurrency,s.exchangeRate||1)||0;
+          const paidSyp = historicalAmountToSyp(paidOriginal,s.paidCurrency||s.currency||'SYP',s.paidExchangeRate||s.exchangeRate||0)||0;
+          const total = historicalAmountFromSyp(totalSyp,stmtCurrency,s.exchangeRate||0)||0;
+          const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,s.paidExchangeRate||s.exchangeRate||0)||0;
+          const rem = historicalAmountFromSyp(Math.max(0,totalSyp-paidSyp),stmtCurrency,s.exchangeRate||0)||0;
           if (dateFrom && s.date < dateFrom) {
             openingBal += rem;
           } else if (inPeriod(s.date, dateFrom, dateTo)) {
             (s.lines || []).forEach(l => {
               const it = findItem(l.itemId);
               const lTotOriginal = Number(l.qty || 0) * Number(l.price || 0);
-              const lTot = amountFromSyp(amountToSyp(lTotOriginal,s.currency||'SYP',s.exchangeRate||1)||0,stmtCurrency,s.exchangeRate||1)||0;
-              const linePrice = amountFromSyp(amountToSyp(Number(l.price||0),s.currency||'SYP',s.exchangeRate||1)||0,stmtCurrency,s.exchangeRate||1)||0;
+              const lTot = historicalAmountFromSyp(historicalAmountToSyp(lTotOriginal,s.currency||'SYP',s.exchangeRate||0)||0,stmtCurrency,s.exchangeRate||0)||0;
+              const linePrice = historicalAmountFromSyp(historicalAmountToSyp(Number(l.price||0),s.currency||'SYP',s.exchangeRate||0)||0,stmtCurrency,s.exchangeRate||0)||0;
               lines.push({
                 date: s.date,
                 docNo: s.invNo,
@@ -2771,7 +2771,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         });
 
         state.vouchers.filter(v => v.type === 'سند قبض من زبون' && v.partyId === stmtTargetId).forEach(v => {
-          const amt = amountFromSyp(amountToSyp(Number(v.amount||0),v.currency||'SYP',v.exchangeRate||1)||0,stmtCurrency,v.exchangeRate||1)||0;
+          const amt = historicalAmountFromSyp(historicalAmountToSyp(Number(v.amount||0),v.currency||'SYP',v.exchangeRate||0)||0,stmtCurrency,v.exchangeRate||0)||0;
           if (dateFrom && v.date < dateFrom) openingBal -= amt;
           else if (inPeriod(v.date, dateFrom, dateTo)) {
             lines.push({
@@ -2793,24 +2793,24 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       } else if (stmtKind === 'supplier' && stmtTargetId) {
         const supplier = findSupplier(stmtTargetId);
         const openingCurrency = normalizeCurrency(supplier?.openingCurrency || 'SYP');
-        const openingRate = Number(supplier?.openingExchangeRate || 1);
-        openingBal = amountFromSyp(amountToSyp(Number(supplier?.opening||0),openingCurrency,openingRate)||0,stmtCurrency,openingRate)||0;
+        const openingRate = Number(supplier?.openingExchangeRate || 0);
+        openingBal = historicalAmountFromSyp(historicalAmountToSyp(Number(supplier?.opening||0),openingCurrency,openingRate)||0,stmtCurrency,openingRate)||0;
         state.purchaseInvoices.filter(p => p.supplierId === stmtTargetId).forEach(p => {
           const totalOriginal = (p.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-          const totalSyp = amountToSyp(totalOriginal,p.currency||'SYP',p.exchangeRate||1)||0;
+          const totalSyp = historicalAmountToSyp(totalOriginal,p.currency||'SYP',p.exchangeRate||0)||0;
           const paidOriginal = p.paymentType === 'نقدي' ? totalOriginal : Number(p.paidAmount || 0);
-          const paidSyp = amountToSyp(paidOriginal,p.paidCurrency||p.currency||'SYP',p.paidExchangeRate||p.exchangeRate||1)||0;
-          const total = amountFromSyp(totalSyp,stmtCurrency,p.exchangeRate||1)||0;
-          const paid = amountFromSyp(paidSyp,stmtCurrency,p.paidExchangeRate||p.exchangeRate||1)||0;
-          const rem = amountFromSyp(Math.max(0,totalSyp-paidSyp),stmtCurrency,p.exchangeRate||1)||0;
+          const paidSyp = historicalAmountToSyp(paidOriginal,p.paidCurrency||p.currency||'SYP',p.paidExchangeRate||p.exchangeRate||0)||0;
+          const total = historicalAmountFromSyp(totalSyp,stmtCurrency,p.exchangeRate||0)||0;
+          const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,p.paidExchangeRate||p.exchangeRate||0)||0;
+          const rem = historicalAmountFromSyp(Math.max(0,totalSyp-paidSyp),stmtCurrency,p.exchangeRate||0)||0;
           if (dateFrom && p.date < dateFrom) {
             openingBal += rem;
           } else if (inPeriod(p.date, dateFrom, dateTo)) {
             (p.lines || []).forEach(l => {
               const it = findItem(l.itemId);
               const lTotOriginal = Number(l.qty || 0) * Number(l.price || 0);
-              const lTot = amountFromSyp(amountToSyp(lTotOriginal,p.currency||'SYP',p.exchangeRate||1)||0,stmtCurrency,p.exchangeRate||1)||0;
-              const linePrice = amountFromSyp(amountToSyp(Number(l.price||0),p.currency||'SYP',p.exchangeRate||1)||0,stmtCurrency,p.exchangeRate||1)||0;
+              const lTot = historicalAmountFromSyp(historicalAmountToSyp(lTotOriginal,p.currency||'SYP',p.exchangeRate||0)||0,stmtCurrency,p.exchangeRate||0)||0;
+              const linePrice = historicalAmountFromSyp(historicalAmountToSyp(Number(l.price||0),p.currency||'SYP',p.exchangeRate||0)||0,stmtCurrency,p.exchangeRate||0)||0;
               lines.push({
                 date: p.date,
                 docNo: p.invNo,
@@ -2846,7 +2846,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         });
 
         state.vouchers.filter(v => v.type === 'سند دفع لمورد' && v.partyId === stmtTargetId).forEach(v => {
-          const amt = amountFromSyp(amountToSyp(Number(v.amount||0),v.currency||'SYP',v.exchangeRate||1)||0,stmtCurrency,v.exchangeRate||1)||0;
+          const amt = historicalAmountFromSyp(historicalAmountToSyp(Number(v.amount||0),v.currency||'SYP',v.exchangeRate||0)||0,stmtCurrency,v.exchangeRate||0)||0;
           if (dateFrom && v.date < dateFrom) openingBal -= amt;
           else if (inPeriod(v.date, dateFrom, dateTo)) {
             lines.push({
