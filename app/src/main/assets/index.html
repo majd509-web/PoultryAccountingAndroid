@@ -2953,6 +2953,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     }
 
     function deleteAccount(id) {
+      if(state.accounts.some(a=>a.parentId===id)) return showToast('لا يمكن حذف حساب له حسابات فرعية؛ انقل الحسابات الفرعية أولاً',true);
       if (['acc_cash', 'acc_bank', 'acc_cap', 'acc_rev_sales', 'acc_cogs_live'].includes(id)) {
         return showToast('لا يمكن حذف الحسابات المحاسبية الأساسية للنظام', true);
       }
