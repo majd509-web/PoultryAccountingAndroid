@@ -15,12 +15,21 @@ function isVersionNewer(candidate, current) {
 
 function parseLocalInstaller(filename, currentArch, currentVersion) {
   const base = path.basename(String(filename || ''));
-  const match = base.match(/^PoultryAccounting-Setup-(\d+\.\d+\.\d+)-(ia32|x64)\.exe$/i);
+  const match = base.match(/^PoultryAccounting-Setup-(\\d+\\.\\d+\\.\\d+)-(ia32|x64)\\.exe$/i);
   if (!match) return { ok: false, error: 'اسم الملف غير معتمد. اختر ملف PoultryAccounting-Setup الخاص بالبرنامج.' };
   const arch = match[2].toLowerCase();
   if (arch !== currentArch) return { ok: false, error: 'هذا الملف مخصص لمعمارية مختلفة. نسخة البرنامج الحالية: ' + currentArch + '، والملف: ' + arch + '.' };
   if (!isVersionNewer(match[1], currentVersion)) return { ok: false, error: 'إصدار ملف التحديث يجب أن يكون أحدث من الإصدار المثبت (' + currentVersion + ').' };
   return { ok: true, version: match[1], arch };
+}
+
+function buildDeferredInstallerScript() {
+  return [
+    'param([int]$ParentPid, [string]$InstallerPath)',
+    '$ErrorActionPreference = "Stop"',
+    'try { Wait-Process -Id $ParentPid -ErrorAction SilentlyContinue } catch {}',
+    'Start-Process -FilePath $InstallerPath'
+  ].join(String.fromCharCode(10));
 }
 
 function isValidBackupPayload(text) {
@@ -33,4 +42,4 @@ function isValidBackupPayload(text) {
   }
 }
 
-module.exports = { BACKUP_SYSTEM, isVersionNewer, parseLocalInstaller, isValidBackupPayload };
+module.exports = { BACKUP_SYSTEM, isVersionNewer, parseLocalInstaller, buildDeferredInstallerScript, isValidBackupPayload };
