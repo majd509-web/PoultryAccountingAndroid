@@ -41,7 +41,10 @@ const state = {
   batches: [{ id: 'batch1', batchNo: 'B1', date: '2026-12-12', directExpenses: 5, directExpenseCurrency: 'USD', directExpenseExchangeRate: 15000, expensePayAccountId: 'cash' }],
   coldExpenses: [{ id: 'cold1', date: '2026-12-12', amount: 2, currency: 'USD', exchangeRate: 15000, payAccountId: 'cash', warehouseId: 'wh1' }],
   currencyTransfers: [],
-  transfers: []
+  transfers: [
+    { id: 'tr1', date: '2026-12-13', coldStorageCost: 2, coldStorageCostSyp: 30000, transferCostCurrency: 'USD', transferCostExchangeRate: 15000 },
+    { id: 'tr2', date: '2026-12-14', coldStorageCost: 2, coldStorageCostSyp: 30000, transferCostCurrency: 'USD', transferCostExchangeRate: 15000 }
+  ]
 };
 
 const normalizeCurrency = c => c === 'USD' ? 'USD' : 'SYP';
