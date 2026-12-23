@@ -86,10 +86,30 @@ function row(state, warehouseId) {
   assert.equal(a.coldStockValue, 50);
   assert.equal(b.coldStockValue, 50);
 }
+// Existing opening stock remains the opening balance after the replay refactor.
+{
+  const s = makeState();
+  s.items[0].openingQty = 20;
+  s.items[0].openingCost = 5;
+  const x = row(s, 'wh_main');
+  assert.equal(x.openQty, 20);
+  assert.equal(x.closeQty, 20);
+  assert.equal(x.openValue, 100);
+}
+// Historical transfer cooling charges continue to move with the transferred stock.
+{
+  const s = makeState();
+  s.warehouses.push({ id: 'wh2', name: 'مستودع ثانٍ' });
+  s.purchaseInvoices = [{ date: '2026-01-01', warehouseId: 'wh1', lines: [{ itemId: 'A', qty: 100, price: 10, warehouseId: 'wh1' }] }];
+  s.transfers = [{ date: '2026-01-02', fromWarehouseId: 'wh1', toWarehouseId: 'wh2', coldStorageCost: 30, lines: [{ itemId: 'A', qty: 100 }] }];
+  const x = row(s, 'wh2');
+  assert.equal(x.closeQty, 100);
+  assert.equal(x.coldStockValue, 30);
+}
 // Financial posting: pay once, capitalize cooling, and expense only the released share.
 {
   assert(html.includes("applyAcc(e.payAccountId||'acc_cash',-amount,e.date)"), 'cooling payment must reduce the selected cash/bank account once');
   assert(html.includes("applyAcc('acc_inv_cold',amount,e.date)"), 'cooling cost must initially be capitalized');
   assert(html.includes("const cogs = openInvVal + periodPurchases + periodBatchRaw + periodColdReleased - closeInvVal;"), 'COGS must include only cooling cost released from stock');
 }
-console.log('Passed 6 warehouse cooling-cost regression checks.');
+console.log('Passed 8 warehouse cooling-cost regression checks.');
