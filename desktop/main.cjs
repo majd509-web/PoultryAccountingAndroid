@@ -6,6 +6,8 @@ const crypto = require('crypto');
 const https = require('https');
 const { spawn } = require('child_process');
 const { parseLocalInstaller, buildDeferredInstallerScript, isValidBackupPayload } = require('./update-utils.cjs');
+const { validatePatchManifest, buildPatchApplyScript, MAX_PATCH_BYTES } = require('./patch-utils.cjs');
+const zlib = require('zlib');
 
 const LICENSE_URL = 'https://fragrant-salad-d012.majd-509.workers.dev';
 const PUBLIC_KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5OBrmmEVxH+q9Vntxu8DgWt+tF1CzFBTuo+3DeF3+gfLj/W+WLRsywg+XjYKV22rnVPBQ/uhNUFQKrMuZnB7VNbbrPTt32evA3RRNwYlSA2YXQn0IvIc6xT9sf9AovvOy9o/YvKNM+KRoYKmh0Km/cTW61ZxQNennila+0l54mbjPmVALeJMtHfOG05iEjS/NeysnfZiupGDSNosDXGfUIyWmvTLlJQj7wPuf4dVqqbTBTOm3S3xOet8H0XPYVOIFP7j07bsznXrr+Ryo991rTIp1sZxBkvN3Rjk3+z9j8LSsyqIVvSi1/g+CYU+GXuX2361XKwZxlwqMjK42UZruQIDAQAB';
@@ -171,6 +173,77 @@ ipcMain.handle('update:install-local', async (_event, backupText) => {
     return { ok: true, version: targetVersion, arch: targetArch, backupSaved: true };
   } catch (error) {
     return { ok: false, error: 'تعذر بدء التحديث: ' + (error.message || 'خطأ غير معروف') };
+  }
+});
+
+
+ipcMain.handle('update:install-patch', async (_event, backupText) => {
+  if (process.platform !== 'win32') return { ok: false, error: 'تحديث Patch المحلي متاح لنسخة Windows فقط.' };
+  if (!isValidBackupPayload(String(backupText || ''))) {
+    return { ok: false, error: 'تعذر التحقق من النسخة الاحتياطية؛ أوقفنا التحديث لحماية بياناتك.' };
+  }
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'اختر ملف التحديث الصغير',
+    properties: ['openFile'],
+    filters: [{ name: 'تحديث صغير للبرنامج', extensions: ['pupatch'] }]
+  });
+  if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true };
+  const patchPath = picked.filePaths[0];
+  let tempRoot = '';
+  try {
+    const stat = fs.statSync(patchPath);
+    if (!stat.isFile() || stat.size < 20 || stat.size > MAX_PATCH_BYTES) {
+      return { ok: false, error: 'حجم ملف التحديث غير صالح.' };
+    }
+    const raw = zlib.gunzipSync(fs.readFileSync(patchPath), { maxOutputLength: 30 * 1024 * 1024 });
+    const manifest = JSON.parse(raw.toString('utf8'));
+    const validation = validatePatchManifest(manifest, process.arch, app.getVersion());
+    if (!validation.ok) return validation;
+
+    const root = path.join(app.getPath('userData'), 'patch-staging');
+    fs.mkdirSync(root, { recursive: true });
+    tempRoot = fs.mkdtempSync(path.join(root, 'patch-'));
+    const payloadRoot = path.join(tempRoot, 'payload');
+    const backupRoot = path.join(tempRoot, 'rollback');
+    fs.mkdirSync(payloadRoot, { recursive: true });
+    fs.mkdirSync(backupRoot, { recursive: true });
+    for (const file of manifest.files) {
+      const target = path.join(payloadRoot, ...file.path.split('/'));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, Buffer.from(file.contentBase64, 'base64'), { flag: 'wx' });
+    }
+    const backupDir = path.join(app.getPath('userData'), 'update-backups');
+    fs.mkdirSync(backupDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    fs.writeFileSync(path.join(backupDir, 'before-patch-' + stamp + '.json'), String(backupText), { flag: 'wx' });
+
+    const applyScript = path.join(tempRoot, 'apply-patch.ps1');
+    fs.writeFileSync(applyScript, buildPatchApplyScript(), { encoding: 'utf8', flag: 'wx' });
+    const launcherScript = path.join(tempRoot, 'launch-patch.ps1');
+    const quote = value => "'" + String(value).replace(/'/g, "''") + "'";
+    const launcher = [
+      'param([int]$ParentPid)',
+      '$ErrorActionPreference = "Stop"',
+      'try { Wait-Process -Id $ParentPid -ErrorAction SilentlyContinue } catch {}',
+      '$arguments = "-NoProfile -ExecutionPolicy Bypass -File " + ' + quote(applyScript) + ' + " -TargetRoot " + ' + quote(app.getAppPath()) + ' + " -PayloadRoot " + ' + quote(payloadRoot) + ' + " -BackupRoot " + ' + quote(backupRoot),
+      'Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments -Wait'
+    ].join(String.fromCharCode(10));
+    fs.writeFileSync(launcherScript, launcher, { encoding: 'utf8', flag: 'wx' });
+    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', launcherScript, String(process.pid)], {
+      detached: true, stdio: 'ignore', windowsHide: true
+    });
+    await new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('spawn', resolve);
+    });
+    child.unref();
+    app.quit();
+    return { ok: true, version: validation.version, arch: validation.arch, fileCount: validation.fileCount };
+  } catch (error) {
+    if (tempRoot) {
+      try { fs.rmSync(tempRoot, { recursive: true, force: true }); } catch (_) {}
+    }
+    return { ok: false, error: 'تعذر تجهيز التحديث الصغير: ' + (error.message || 'خطأ غير معروف') };
   }
 });
 
