@@ -33,6 +33,23 @@
       --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
 
+    .account-tree-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px}
+    .account-tree-toolbar input{flex:1;min-width:190px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+    .account-tree-head,.account-tree-leaf,.account-tree-parent{display:grid;grid-template-columns:minmax(230px,2fr) minmax(75px,.6fr) minmax(110px,.8fr) minmax(110px,.8fr) minmax(110px,.8fr);gap:10px;align-items:center}
+    .account-tree-head{padding:10px 12px;background:#eef2f7;color:#475569;font-size:.78rem;font-weight:800;border-radius:8px}
+    .account-tree-group{border-bottom:1px solid #e2e8f0}
+    .account-tree-parent{list-style:none;cursor:pointer;padding:12px;background:#f8fafc;font-size:.83rem}
+    .account-tree-parent::-webkit-details-marker{display:none}
+    .account-tree-name{display:flex;align-items:center;gap:8px;min-width:0}
+    .account-tree-name strong{overflow-wrap:anywhere}
+    .account-tree-name small{color:#64748b;font-size:.7rem}
+    .tree-caret{display:inline-block;transition:transform .15s;color:#64748b}
+    .account-tree-group[open] .tree-caret{transform:rotate(90deg)}
+    .tree-folder{font-size:1rem}.tree-branch{color:#94a3b8;font-family:monospace}.tree-file{font-size:.85rem}
+    .account-code{font-variant-numeric:tabular-nums;color:#64748b;min-width:34px}
+    .account-tree-leaf{display:grid;grid-template-columns:minmax(230px,2fr) minmax(75px,.6fr) minmax(110px,.8fr) minmax(110px,.8fr) minmax(110px,.8fr);gap:10px;align-items:center;padding:10px 12px 10px 28px;border-top:1px solid #f1f5f9;font-size:.8rem}
+    .account-tree-leaf:hover{background:#fffbeb}.account-tree-actions{display:flex;gap:4px;flex-wrap:wrap}
+    @media(max-width:720px){.account-tree-head{display:none}.account-tree-parent,.account-tree-leaf{grid-template-columns:minmax(0,1fr) auto;gap:5px}.account-tree-parent>span:nth-child(2),.account-tree-parent>span:nth-child(3),.account-tree-leaf>span:nth-child(2),.account-tree-leaf>span:nth-child(3){display:none}.account-tree-leaf>span:nth-child(4){grid-column:2;grid-row:1}.account-tree-leaf>span:nth-child(5){grid-column:1/-1}.account-tree-leaf{padding-right:22px}}
     .simple-mode .advanced-field { display:none !important; }
     .simple-mode .home-section-links, .simple-mode .quick-action.qa-transfer, .simple-mode .quick-action.qa-reports { display:none !important; }
     .simple-mode .advanced-nav-note { display:none !important; }
@@ -1629,7 +1646,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       nav.innerHTML = `
         <div class="sidebar-heading"><span class="sidebar-mark">✦</span><div><b>لوحة الإدارة</b><small>التنقل الرئيسي</small></div></div>
         <div class="sidebar-group-label">القائمة الرئيسية</div>
-      ` + TABS.filter(t => !simpleMode || !['accounts','statements','finals','guide'].includes(t.id)).map(t => `
+      ` + TABS.filter(t => !simpleMode || !['statements','finals','guide'].includes(t.id)).map(t => `
         <button type="button" class="nav-btn ${activeTab === t.id ? 'active' : ''}" onclick="setTab('${t.id}')">
           <span class="nav-label">${t.label}</span><span class="nav-chevron">‹</span>
         </button>
@@ -1839,51 +1856,62 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       `;
     }
 
+    function filterAccountTree(query) {
+      const q=String(query||'').trim().toLowerCase();
+      document.querySelectorAll('.account-tree-group').forEach(group=>{
+        let visible=0;
+        group.querySelectorAll('.account-tree-leaf').forEach(row=>{
+          const match=!q||row.dataset.search.includes(q);
+          row.style.display=match?'':'none';
+          if(match)visible++;
+        });
+        group.style.display=visible?'':'none';
+        if(q&&visible)group.open=true;
+      });
+    }
+    function toggleAccountTree(expand) {
+      document.querySelectorAll('.account-tree-group').forEach(group=>group.open=!!expand);
+    }
     function viewAccounts(rep) {
+      const groups=[...new Set(state.accounts.map(a=>a.category||'حسابات أخرى'))].sort((a,b)=>a.localeCompare(b,'ar'));
       return `
-        <div class="panel">
+        <div class="panel account-tree-panel">
           <div class="panel-head">
-            <div class="panel-title">🌳 شجرة الحسابات (أصول • سلف عمال • مصاريف • إيرادات)</div>
-            <button type="button" class="btn btn-emerald" onclick="openAccountModal()">+ إضافة حساب / سلفة عامل / أصل</button>
+            <div><div class="panel-title">🌳 شجرة الحسابات</div><small style="color:#64748b">حسابات رئيسية وفرعية • دليل حسابات هرمي</small></div>
+            <button type="button" class="btn btn-emerald" onclick="openAccountModal()">+ إضافة حساب</button>
           </div>
-          <div class="tbl-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>الرمز</th>
-                  <th>اسم الحساب</th>
-                  <th>التصنيف</th>
-                  <th>مركز الكلفة</th>
-                  <th>الطبيعة</th>
-                  <th>الرصيد الافتتاحي</th>
-                  <th>الرصيد الحالي</th>
-                  <th>إجراءات</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${state.accounts.map(a => {
-                  const bal = rep.accBal[a.id] ?? a.opening;
-                  return `
-                    <tr>
-                      <td><span class="pill pill-gray">${esc(a.code)}</span></td>
-                      <td><strong>${esc(a.name)}</strong></td>
-                      <td><span class="pill pill-violet">${esc(a.category)}</span></td>
-                      <td>${esc(a.costCenter)}</td>
-                      <td>${esc(a.nature)}</td>
-                      <td class="num">${fmtNum(a.opening)}</td>
-                      <td class="num ${bal >= 0 ? 'pos' : 'neg'}">${fmtNum(bal)}</td>
-                      <td style="white-space:nowrap;">
-                        <button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModal('${a.id}')">تعديل</button>
-                        <button type="button" class="btn btn-danger btn-xs" onclick="deleteAccount('${a.id}')">حذف</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+          <div class="account-tree-toolbar no-print">
+            <input type="search" placeholder="ابحث برمز الحساب أو اسمه..." oninput="filterAccountTree(this.value)" />
+            <button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(true)">فتح الكل</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(false)">طي الكل</button>
           </div>
-        </div>
-      `;
+          <div class="account-tree-head"><span>رمز الحساب / اسم الحساب</span><span>الطبيعة</span><span>الرصيد الافتتاحي</span><span>الرصيد الحالي</span><span>إجراءات</span></div>
+          <div class="account-tree">
+            ${groups.map(category=>{
+              const accounts=state.accounts.filter(a=>(a.category||'حسابات أخرى')===category).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true}));
+              const opening=accounts.reduce((n,a)=>n+Number(a.opening||0),0);
+              const balance=accounts.reduce((n,a)=>n+Number(rep.accBal[a.id]??a.opening??0),0);
+              return `
+                <details class="account-tree-group" open>
+                  <summary class="account-tree-parent">
+                    <span class="account-tree-name"><span class="tree-caret">▸</span><span class="tree-folder">📂</span><strong>${esc(category)}</strong><small>${accounts.length} حساب</small></span>
+                    <span>مجموعة</span><span class="num">${fmtNum(opening)}</span><span class="num ${balance>=0?'pos':'neg'}">${fmtNum(balance)}</span><span></span>
+                  </summary>
+                  ${accounts.map(a=>{
+                    const bal=rep.accBal[a.id]??a.opening;
+                    const searchable=(String(a.code)+' '+a.name+' '+a.category).toLowerCase();
+                    return `
+                      <div class="account-tree-leaf" data-search="${esc(searchable)}">
+                        <span class="account-tree-name"><span class="tree-branch">└─</span><span class="tree-file">📄</span><span class="account-code">${esc(a.code)}</span><strong>${esc(a.name)}</strong></span>
+                        <span>${esc(a.nature||'—')}</span><span class="num">${fmtNum(a.opening)}</span>
+                        <span class="num ${bal>=0?'pos':'neg'}">${fmtNum(bal)}</span>
+                        <span class="account-tree-actions"><button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModal('${a.id}')">تعديل</button><button type="button" class="btn btn-danger btn-xs" onclick="deleteAccount('${a.id}')">حذف</button></span>
+                      </div>`;
+                  }).join('')}
+                </details>`;
+            }).join('')}
+          </div>
+        </div>`;
     }
 
     function viewItems(rep) {
@@ -3620,7 +3648,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     function renderApp() {
       try {
         document.body.classList.toggle('simple-mode',simpleMode);
-        if(simpleMode && ['accounts','statements','finals','guide'].includes(activeTab)) activeTab='dashboard';
+        if(simpleMode && ['statements','finals','guide'].includes(activeTab)) activeTab='dashboard';
         renderNav();
         const rep = calcLedgerAndReports(dateFrom, dateTo);
         renderKPIs(rep);
