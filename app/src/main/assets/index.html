@@ -2897,7 +2897,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const lines = [];
       const statementFxWarnings = [];
       const checkStatementFx = (label,currency,rate,amount) => {
-        if(Math.abs(Number(amount||0))>0 && (normalizeCurrency(currency)==='USD' || stmtCurrency==='USD') && !(Number(rate)>0)) statementFxWarnings.push(label);
+        if(Math.abs(Number(amount||0))>0 && normalizeCurrency(currency)!==normalizeCurrency(stmtCurrency) && !(Number(rate)>0)) statementFxWarnings.push(label);
       };
 
       if (stmtKind === 'customer' && stmtTargetId) {
@@ -3059,49 +3059,21 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           }
         });
       } else if (stmtKind === 'account' && stmtTargetId) {
-        openingBal = Number(findAccount(stmtTargetId)?.opening || 0);
-        state.vouchers.filter(v => v.partyType === 'account' && v.partyId === stmtTargetId).forEach(v => {
-          const amt = Number(v.amount || 0);
-          if (dateFrom && v.date < dateFrom) openingBal += amt;
-          else if (inPeriod(v.date, dateFrom, dateTo)) {
-            lines.push({
-              date: v.date,
-              docNo: v.vchNo,
-              kind: v.type,
-              itemName: '-',
-              qty: 0,
-              unit: '',
-              price: 0,
-              total: amt,
-              paid: amt,
-              rem: 0,
-              notes: v.notes || '',
-              delta: amt
-            });
-          }
-        });
-        state.purchaseInvoices.filter(p => p.targetAccountId === stmtTargetId).forEach(p => {
-          const total = (p.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-          if (dateFrom && p.date < dateFrom) openingBal += total;
-          else if (inPeriod(p.date, dateFrom, dateTo)) {
-            lines.push({
-              date: p.date,
-              docNo: p.invNo,
-              kind: `فاتورة شراء (${p.paymentType})`,
-              itemName: (p.lines || []).map(l => l.itemId ? (findItem(l.itemId)?.name || '') : l.desc).join('، '),
-              qty: (p.lines || []).reduce((s, l) => s + Number(l.qty || 0), 0),
-              unit: 'كغ',
-              price: 0,
-              total,
-              paid: total,
-              rem: 0,
-              notes: p.notes || '',
-              delta: total
-            });
-          }
+        const account=findAccount(stmtTargetId);
+        const events=generalAccountEvents().filter(e=>e.accountId===stmtTargetId);
+        events.forEach(e=>{
+          const amount=generalConvertAmount(e.amount,e.currency,e.rate,stmtCurrency);
+          if(amount===null){statementFxWarnings.push(e.label);return;}
+          if(!e.date||(dateFrom&&e.date<dateFrom)){openingBal+=amount;return;}
+          if(!inPeriod(e.date,dateFrom,dateTo))return;
+          const isCredit=(account?.nature||'مدين')==='دائن'?amount>=0:amount<0;
+          lines.push({
+            date:e.date,docNo:e.label,kind:isCredit?'حركة دائنة':'حركة مدينة',
+            itemName:e.label,qty:0,unit:'',price:0,total:Math.abs(amount),paid:0,rem:0,
+            notes:e.label,delta:amount
+          });
         });
       }
-
       const statementFxIncomplete = statementFxWarnings.length > 0;
       const fmtStatementMoney = value => statementFxIncomplete ? 'غير متاح' : fmtNum(value);
       lines.sort((a, b) => (a.date > b.date ? 1 : -1));
