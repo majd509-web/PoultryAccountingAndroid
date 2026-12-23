@@ -2818,10 +2818,11 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       });
     }
     function generalExpenseRows(fromD,toD,target,parentId){
-      const roots=parentId?[findAccount(parentId)].filter(Boolean):state.accounts.filter(a=>['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(a.category));
+      const roots=parentId?[findAccount(parentId)].filter(Boolean):state.accounts.filter(a=>['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(a.category)||a.id==='acc_inv_cold'||a.id==='acc_exp_wages');
       const ids=new Set(roots.flatMap(a=>[a.id,...(accountDescendants(a.id)||[])])),rows=[];
       const add=(accountId,date,amount,currency,rate,label,kind)=>{
-        if(!ids.has(accountId)||(fromD&&date<fromD)||(toD&&date>toD))return;
+        const account=findAccount(accountId);
+        if(!ids.has(accountId)||!(account&&(['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(account.category)||accountId==='acc_exp_wages'||accountId==='acc_inv_cold'))||(fromD&&date<fromD)||(toD&&date>toD))return;
         const value=generalConvertAmount(amount,currency,rate,target);
         rows.push({account:findAccount(accountId)?.name||accountId,date,amount:value,label,missing:value===null,kind});
       };
@@ -2831,23 +2832,26 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       return rows.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     }
     function setGeneralReportType(v){generalReportType=v;generalParentId='';renderApp();}
+    function openGeneralPartyStatement(kind,id){simpleMode=false;localStorage.setItem('poultry_simple_mode','false');stmtKind=kind==='customers'?'customer':'supplier';stmtTargetId=id;stmtCurrency=generalCurrency;activeTab='statements';renderApp();}
+    function openGeneralAccountStatement(id){simpleMode=false;localStorage.setItem('poultry_simple_mode','false');stmtKind='account';stmtTargetId=id;stmtCurrency=generalCurrency;activeTab='statements';renderApp();}
     function setGeneralCurrency(v){generalCurrency=normalizeCurrency(v);renderApp();}
     function setGeneralParent(v){generalParentId=v;renderApp();}
     function viewGeneralReports(rep){
       const parents=state.accounts.filter(a=>state.accounts.some(x=>x.parentId===a.id)&& (generalReportType!=='expenses'||[a.id,...(accountDescendants(a.id)||[])].some(id=>{const x=findAccount(id);return x&&(['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(x.category)||id==='acc_inv_cold'||id==='acc_exp_wages');})));
+      if(generalReportType==='expenses'&&generalParentId&&!parents.some(a=>a.id===generalParentId))generalParentId='';
       if(!generalParentId&&parents.length)generalParentId=parents[0].id;
       const opts=parents.map(a=>'<option value="'+esc(a.id)+'" '+(a.id===generalParentId?'selected':'')+'>'+esc(a.code)+' - '+esc(a.name)+'</option>').join('');
       const controls='<div class="panel"><div class="panel-head"><div class="panel-title">📚 الكشوفات العامة</div><button class="btn btn-dark btn-xs no-print" onclick="window.print()">🖨️ طباعة / PDF</button></div><div class="form-2col no-print">'+
         '<div class="field"><label>نوع الكشف</label><select onchange="setGeneralReportType(this.value)"><option value="customers" '+(generalReportType==='customers'?'selected':'')+'>جميع الزبائن</option><option value="suppliers" '+(generalReportType==='suppliers'?'selected':'')+'>جميع الموردين</option><option value="expenses" '+(generalReportType==='expenses'?'selected':'')+'>جميع المصاريف والتكاليف</option><option value="accounts" '+(generalReportType==='accounts'?'selected':'')+'>شجرة الحسابات حسب الأب</option></select></div>'+
         '<div class="field"><label>عملة الكشف</label><select onchange="setGeneralCurrency(this.value)"><option value="SYP" '+(generalCurrency==='SYP'?'selected':'')+'>الليرة السورية</option><option value="USD" '+(generalCurrency==='USD'?'selected':'')+'>الدولار الأمريكي</option></select></div>'+
         '<div class="field"><label>من تاريخ</label><input type="date" value="'+esc(dateFrom)+'" onchange="dateFrom=this.value;renderApp()"/></div><div class="field"><label>إلى تاريخ</label><input type="date" value="'+esc(dateTo)+'" onchange="dateTo=this.value;renderApp()"/></div>'+
-        ((generalReportType==='expenses'||generalReportType==='accounts')?'<div class="field"><label>فرع الأب</label><select onchange="setGeneralParent(this.value)">'+opts+'</select></div>':'')+'</div>'+
+        ((generalReportType==='expenses'||generalReportType==='accounts')&&parents.length?'<div class="field"><label>فرع الأب</label><select onchange="setGeneralParent(this.value)">'+opts+'</select></div>':'')+'</div>'+
         '<div class="callout">التحويل يتم بسعر الصرف المحفوظ مع كل حركة. إذا غاب السعر التاريخي، تظهر الحركة «غير متاح» ولا تُحتسب بسعر افتراضي.</div></div>';
       let body='';
       if(generalReportType==='customers'||generalReportType==='suppliers'){
         const rows=generalPartyRows(generalReportType,dateFrom,dateTo,generalCurrency),missing=rows.filter(r=>r.missing.length).length;
-        body='<div class="panel"><div class="panel-title">'+(generalReportType==='customers'?'كشف جميع الزبائن':'كشف جميع الموردين')+' • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>رصيد أول المدة</th><th>الفواتير</th><th>الدفعات</th><th>الرصيد الختامي</th><th>الحالة</th></tr></thead><tbody>'+
-          rows.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong></td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.opening))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodInvoices))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodPayments))+'</td><td class="num"><strong>'+(r.missing.length?'غير متاح':fmtNum(r.close))+'</strong></td><td>'+(r.missing.length?'<span class="pill pill-warn">سعر تاريخي ناقص</span>':'<span class="pill pill-ok">مكتمل</span>')+'</td></tr>').join('')+
+        body='<div class="panel"><div class="panel-title">'+(generalReportType==='customers'?'كشف جميع الزبائن':'كشف جميع الموردين')+' • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>رصيد أول المدة</th><th>الفواتير</th><th>الدفعات</th><th>الرصيد الختامي</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>'+
+          rows.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong></td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.opening))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodInvoices))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodPayments))+'</td><td class="num"><strong>'+(r.missing.length?'غير متاح':fmtNum(r.close))+'</strong></td><td>'+(r.missing.length?'<span class="pill pill-warn">سعر تاريخي ناقص</span>':'<span class="pill pill-ok">مكتمل</span>')+'</td><td><button class="btn btn-ghost btn-xs" onclick="openGeneralPartyStatement(\''+generalReportType+'\',\''+esc(r.id)+'\')">كشف تفصيلي</button></td></tr>').join('')+
           (!rows.length?'<tr><td colspan="6">لا توجد بيانات.</td></tr>':'')+'</tbody></table></div><div class="panel-foot">عدد الأطراف: '+rows.length+' • حالات السعر الناقص: '+missing+'</div></div>';
       }else if(generalReportType==='expenses'){
         const rows=generalExpenseRows(dateFrom,dateTo,generalCurrency,generalParentId);
@@ -2856,8 +2860,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           (!rows.length?'<tr><td colspan="5">لا توجد حركات.</td></tr>':'')+'</tbody></table></div><div class="panel-foot">يشمل مصاريف السندات والذبح والتقطيع والتبريد المخزني.</div></div>';
       }else{
         const rows=generalAccountTreeRows(generalParentId,dateFrom,dateTo,generalCurrency),parent=findAccount(generalParentId);
-        body='<div class="panel"><div class="panel-title">أرصدة أبناء الفرع: '+esc(parent?.name||'')+' • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>الرمز</th><th>الحساب الابن (مع فروعه)</th><th>أول المدة</th><th>مدين الفترة</th><th>دائن الفترة</th><th>الرصيد الختامي</th><th>الحالة</th></tr></thead><tbody>'+
-          rows.map(r=>'<tr><td>'+esc(r.code)+'</td><td><strong>'+esc(r.name)+'</strong></td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.opening))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodDebit))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodCredit))+'</td><td class="num"><strong>'+(r.missing.length?'غير متاح':fmtNum(r.close))+'</strong></td><td>'+(r.missing.length?'<span class="pill pill-warn">سعر تاريخي ناقص / مراجعة</span>':'<span class="pill pill-ok">مكتمل</span>')+'</td></tr>').join('')+
+        body='<div class="panel"><div class="panel-title">أرصدة أبناء الفرع: '+esc(parent?.name||'')+' • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>الرمز</th><th>الحساب الابن (مع فروعه)</th><th>أول المدة</th><th>مدين الفترة</th><th>دائن الفترة</th><th>الرصيد الختامي</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>'+
+          rows.map(r=>'<tr><td>'+esc(r.code)+'</td><td><strong>'+esc(r.name)+'</strong></td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.opening))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodDebit))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodCredit))+'</td><td class="num"><strong>'+(r.missing.length?'غير متاح':fmtNum(r.close))+'</strong></td><td>'+(r.missing.length?'<span class="pill pill-warn">سعر تاريخي ناقص / مراجعة</span>':'<span class="pill pill-ok">مكتمل</span>')+'</td><td><button class="btn btn-ghost btn-xs" onclick="openGeneralAccountStatement(\''+esc(r.id)+'\')">كشف تفصيلي</button></td></tr>').join('')+
           (!rows.length?'<tr><td colspan="7">لا توجد حسابات فرعية مباشرة.</td></tr>':'')+'</tbody></table></div><div class="callout">كل ابن يجمع حساباته الفرعية. أي حركة لا نملك سعرها التاريخي تمنع اعتماد رصيد الفرع.</div></div>';
       }
       return controls+body;
