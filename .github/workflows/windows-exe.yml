@@ -27,6 +27,8 @@ jobs:
           node-version: 20
       - name: Validate embedded JavaScript syntax
         run: node scripts/validate-inline-js.cjs
+      - name: Run warehouse cooling-cost regression tests
+        run: node scripts/test-cold-costing.cjs
       - name: Install dependencies
         run: npm install
       - name: Build 32-bit and 64-bit Windows installers
