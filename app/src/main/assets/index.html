@@ -1726,7 +1726,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.salesInvoices.forEach(s => {
         const c = findCustomer(s.customerId);
         const total = (s.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-        const paid = s.paymentType === 'نقدي' ? total : Number(s.paidAmount || 0);
+        const paid = s.paidAmount !== undefined && s.paidAmount !== null ? Number(s.paidAmount || 0) : (s.paymentType === 'نقدي' ? total : 0);
         const desc = (s.lines || []).map(l => `${findItem(l.itemId)?.name || 'صنف'} (${l.qty} كغ)`).join('، ');
         rows.push({
           date: s.date,
@@ -1742,7 +1742,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.purchaseInvoices.forEach(p => {
         const sup = findSupplier(p.supplierId);
         const total = (p.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-        const paid = p.paymentType === 'نقدي' ? total : Number(p.paidAmount || 0);
+        const paid = p.paidAmount !== undefined && p.paidAmount !== null ? Number(p.paidAmount || 0) : (p.paymentType === 'نقدي' ? total : 0);
         const desc = (p.lines || []).map(l => `${l.itemId ? (findItem(l.itemId)?.name || '') : l.desc} (${l.qty})`).join('، ');
         rows.push({
           date: p.date,
@@ -2345,7 +2345,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
               <tbody>
                 ${list.map(s => {
                   const total = (s.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-                  const paid = s.paymentType === 'نقدي' ? total : Number(s.paidAmount || 0);
+                  const paid = s.paidAmount !== undefined && s.paidAmount !== null ? Number(s.paidAmount || 0) : (s.paymentType === 'نقدي' ? total : 0);
                   const rem = Math.max(0, total - paid);
                   const desc = (s.lines || []).map(l => `${findItem(l.itemId)?.name || 'صنف'} (${fmtDec(l.qty, 1)} كغ × ${fmtNum(l.price)})`).join(' + ');
                   return `
@@ -2402,7 +2402,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
               <tbody>
                 ${list.map(p => {
                   const total = (p.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-                  const paid = p.paymentType === 'نقدي' ? total : Number(p.paidAmount || 0);
+                  const paid = p.paidAmount !== undefined && p.paidAmount !== null ? Number(p.paidAmount || 0) : (p.paymentType === 'نقدي' ? total : 0);
                   const rem = Math.max(0, total - paid);
                   const desc = (p.lines || []).map(l => `${l.itemId ? (findItem(l.itemId)?.name || '') : l.desc} (${fmtDec(l.qty, 1)} × ${fmtNum(l.price)})`).join(' + ');
                   return `
