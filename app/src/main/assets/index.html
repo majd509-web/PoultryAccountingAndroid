@@ -1449,9 +1449,15 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             periodBatchExp += Number(b.directExpenses || 0);
           }
         }
+        const batchExpense = Number(b.directExpenses || 0);
+        // Batch slaughter/cutting expenses are included in batch costing;
+        // record the actual cash payment once as well (legacy batches default to cash).
+        if (batchExpense > 0) {
+          applyAcc(b.expensePayAccountId || 'acc_cash', -batchExpense, b.date);
+        }
         if (b.sourceType !== 'raw_stock' && b.sourceType !== 'flexible_conversion') {
           applyAcc('acc_cogs_live', an.liveCost, b.date);
-          applyAcc('acc_exp_wages', Number(b.directExpenses || 0), b.date);
+          applyAcc('acc_exp_wages', batchExpense, b.date);
         }
       });
 
