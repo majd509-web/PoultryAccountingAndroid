@@ -2743,16 +2743,23 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
       let openingBal = 0;
       const lines = [];
+      const statementFxWarnings = [];
+      const checkStatementFx = (label,currency,rate,amount) => {
+        if(Number(amount||0)>0 && (normalizeCurrency(currency)==='USD' || stmtCurrency==='USD') && !(Number(rate)>0)) statementFxWarnings.push(label);
+      };
 
       if (stmtKind === 'customer' && stmtTargetId) {
         const customer = findCustomer(stmtTargetId);
         const openingCurrency = normalizeCurrency(customer?.openingCurrency || 'SYP');
         const openingRate = Number(customer?.openingExchangeRate || 0);
+        checkStatementFx('الرصيد الافتتاحي للزبون',openingCurrency,openingRate,customer?.opening);
         openingBal = historicalAmountFromSyp(historicalAmountToSyp(Number(customer?.opening||0),openingCurrency,openingRate)||0,stmtCurrency,openingRate)||0;
         state.salesInvoices.filter(s => s.customerId === stmtTargetId).forEach(s => {
           const totalOriginal = (s.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
+          checkStatementFx('فاتورة مبيع '+(s.invNo||s.id),s.currency||'SYP',s.exchangeRate,totalOriginal);
           const totalSyp = historicalAmountToSyp(totalOriginal,s.currency||'SYP',s.exchangeRate||0)||0;
           const paidOriginal = s.paidAmount !== undefined && s.paidAmount !== null ? Number(s.paidAmount || 0) : (s.paymentType === 'نقدي' ? totalOriginal : 0);
+          checkStatementFx('دفعة فاتورة مبيع '+(s.invNo||s.id),s.paidCurrency||s.currency||'SYP',s.paidExchangeRate||((s.paidCurrency||s.currency||'SYP')===(s.currency||'SYP')?s.exchangeRate:0),paidOriginal);
           const paidSyp = historicalAmountToSyp(paidOriginal,s.paidCurrency||s.currency||'SYP',s.paidExchangeRate||((s.paidCurrency||s.currency||'SYP')===(s.currency||'SYP')?s.exchangeRate:0))||0;
           const total = historicalAmountFromSyp(totalSyp,stmtCurrency,s.exchangeRate||0)||0;
           const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,s.paidExchangeRate||((s.paidCurrency||s.currency||'SYP')===(s.currency||'SYP')?s.exchangeRate:0))||0;
@@ -2800,6 +2807,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         });
 
         state.vouchers.filter(v => v.type === 'سند قبض من زبون' && v.partyId === stmtTargetId).forEach(v => {
+          checkStatementFx('سند قبض '+(v.vchNo||v.id),v.currency||'SYP',v.exchangeRate,v.amount);
+          checkStatementFx('سند دفع '+(v.vchNo||v.id),v.currency||'SYP',v.exchangeRate,v.amount);
           const amt = historicalAmountFromSyp(historicalAmountToSyp(Number(v.amount||0),v.currency||'SYP',v.exchangeRate||0)||0,stmtCurrency,v.exchangeRate||0)||0;
           if (dateFrom && v.date < dateFrom) openingBal -= amt;
           else if (inPeriod(v.date, dateFrom, dateTo)) {
@@ -2823,11 +2832,14 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const supplier = findSupplier(stmtTargetId);
         const openingCurrency = normalizeCurrency(supplier?.openingCurrency || 'SYP');
         const openingRate = Number(supplier?.openingExchangeRate || 0);
+        checkStatementFx('الرصيد الافتتاحي للمورد',openingCurrency,openingRate,supplier?.opening);
         openingBal = historicalAmountFromSyp(historicalAmountToSyp(Number(supplier?.opening||0),openingCurrency,openingRate)||0,stmtCurrency,openingRate)||0;
         state.purchaseInvoices.filter(p => p.supplierId === stmtTargetId).forEach(p => {
           const totalOriginal = (p.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
+          checkStatementFx('فاتورة شراء '+(p.invNo||p.id),p.currency||'SYP',p.exchangeRate,totalOriginal);
           const totalSyp = historicalAmountToSyp(totalOriginal,p.currency||'SYP',p.exchangeRate||0)||0;
           const paidOriginal = p.paidAmount !== undefined && p.paidAmount !== null ? Number(p.paidAmount || 0) : (p.paymentType === 'نقدي' ? totalOriginal : 0);
+          checkStatementFx('دفعة فاتورة شراء '+(p.invNo||p.id),p.paidCurrency||p.currency||'SYP',p.paidExchangeRate||((p.paidCurrency||p.currency||'SYP')===(p.currency||'SYP')?p.exchangeRate:0),paidOriginal);
           const paidSyp = historicalAmountToSyp(paidOriginal,p.paidCurrency||p.currency||'SYP',p.paidExchangeRate||((p.paidCurrency||p.currency||'SYP')===(p.currency||'SYP')?p.exchangeRate:0))||0;
           const total = historicalAmountFromSyp(totalSyp,stmtCurrency,p.exchangeRate||0)||0;
           const paid = historicalAmountFromSyp(paidSyp,stmtCurrency,p.paidExchangeRate||((p.paidCurrency||p.currency||'SYP')===(p.currency||'SYP')?p.exchangeRate:0))||0;
@@ -2938,6 +2950,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         });
       }
 
+      const statementFxIncomplete = statementFxWarnings.length > 0;
+      const fmtStatementMoney = value => statementFxIncomplete ? 'غير متاح' : fmtNum(value);
       lines.sort((a, b) => (a.date > b.date ? 1 : -1));
       let running = openingBal;
       const sumTotal = lines.reduce((s, x) => s + x.total, 0);
@@ -2947,16 +2961,16 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       window.exportAccountStatement = function(format) {
         const finalBal = lines.reduce((acc,x)=>acc+x.delta,openingBal);
         let bal=openingBal;
-        const rows=[['—','—','رصيد افتتاحي','—','—','—','—','—',fmtNum(bal)]];
+        const rows=[['—','—','رصيد افتتاحي','—','—','—','—','—',fmtStatementMoney(bal)]];
         lines.forEach(l=>{
           bal+=l.delta;
           const paymentRow=Number(l.paid||0)>0&&!Number(l.qty||0);
-          rows.push([l.date,l.docNo,l.kind,l.itemName,l.qty?fmtDec(l.qty,1)+' '+l.unit:'—',l.price?fmtNum(l.price):'—',l.total?fmtNum(l.total):'—',paymentRow&&l.paid?fmtNum(l.paid):'—',fmtNum(bal)]);
+          rows.push([l.date,l.docNo,l.kind,l.itemName,l.qty?fmtDec(l.qty,1)+' '+l.unit:'—',l.price?fmtStatementMoney(l.price):'—',l.total?fmtStatementMoney(l.total):'—',paymentRow&&l.paid?fmtStatementMoney(l.paid):'—',fmtStatementMoney(bal)]);
         });
         const headers=['التاريخ','رقم المستند','نوع الحركة','الصنف / البيان','الكمية','السعر','الإجمالي','المدفوع','الرصيد التراكمي'];
-        const summary=[['','','إجمالي قيمة الحركات','','','',fmtNum(sumTotal),'',fmtNum(finalBal)]];
+        const summary=[['','','إجمالي قيمة الحركات','','','',fmtStatementMoney(sumTotal),'',fmtStatementMoney(finalBal)]];
         const title='كشف حساب '+targetLabel;
-        const meta='النوع: '+stmtKind+' | الفترة: من '+(dateFrom||'البداية')+' إلى '+(dateTo||'اليوم')+' | رصيد أول الفترة: '+fmtNum(openingBal)+' | عملة العرض: '+currencyLabel(stmtCurrency)+' | الرصيد النهائي: '+fmtNum(finalBal)+' '+currencyLabel(stmtCurrency);
+        const meta='النوع: '+stmtKind+' | الفترة: من '+(dateFrom||'البداية')+' إلى '+(dateTo||'اليوم')+' | رصيد أول الفترة: '+fmtStatementMoney(openingBal)+' | عملة العرض: '+currencyLabel(stmtCurrency)+' | الرصيد النهائي: '+fmtStatementMoney(finalBal)+' '+currencyLabel(stmtCurrency);
         const safeName=String(targetLabel).replace(/[\\/:*?"<>|]/g,'_');
         if(format==='excel') exportHtmlExcel('كشف_حساب_'+safeName+'.xls',title,headers,rows,summary);
         else exportPrintablePdf(title,headers,rows,summary,meta);
@@ -2986,6 +3000,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           </div>
 
           ${renderPeriodFilter()}
+          ${statementFxIncomplete ? '<div class="callout" style="border-color:#f59e0b;background:#fffbeb;color:#92400e;margin:12px 0">⚠️ لا يمكن اعتماد الأرقام المحوّلة في هذا الكشف: توجد عمليات بلا سعر صرف تاريخي. تم إخفاء الإجماليات المالية بدلاً من عرض أصفار مضللة. راجع: '+esc([...new Set(statementFxWarnings)].join('، '))+'</div>' : ''}
 
           <div class="form-2col no-print" style="margin-bottom:14px;">
             <div class="field">
@@ -3013,15 +3028,15 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             </div>
             <div class="kpi-card sky" style="padding:11px 14px;">
               <div class="kpi-title">رصيد أول الفترة</div>
-              <div class="kpi-value num" style="font-size:1.05rem;">${fmtNum(openingBal)}</div>
+              <div class="kpi-value num" style="font-size:1.05rem;">${fmtStatementMoney(openingBal)}</div>
             </div>
             <div class="kpi-card amber" style="padding:11px 14px;">
               <div class="kpi-title">إجمالي الفواتير / الحركات</div>
-              <div class="kpi-value num" style="font-size:1.05rem;">${fmtNum(sumTotal)}</div>
+              <div class="kpi-value num" style="font-size:1.05rem;">${fmtStatementMoney(sumTotal)}</div>
             </div>
             <div class="kpi-card ${lines.reduce((acc, x) => acc + x.delta, openingBal) >= 0 ? '' : 'rose'}" style="padding:11px 14px;">
               <div class="kpi-title">الرصيد النهائي المستحق</div>
-              <div class="kpi-value num" style="font-size:1.05rem;">${fmtNum(lines.reduce((acc, x) => acc + x.delta, openingBal))}</div>
+              <div class="kpi-value num" style="font-size:1.05rem;">${fmtStatementMoney(lines.reduce((acc, x) => acc + x.delta, openingBal))}</div>
             </div>
           </div>
 
@@ -3053,7 +3068,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                     <td>-</td>
                     <td>-</td>
                     <td>-</td>
-                    <td class="num"><strong>${fmtNum(openingBal)}</strong></td>
+                    <td class="num"><strong>${fmtStatementMoney(openingBal)}</strong></td>
                   </tr>
                   ${lines.map(l => {
                     running += l.delta;
@@ -3064,11 +3079,11 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                         <td>${esc(l.kind)}</td>
                         <td><strong>${esc(l.itemName)}</strong></td>
                         <td class="num">${l.qty ? `${fmtDec(l.qty, 1)} ${esc(l.unit)}` : '-'}</td>
-                        <td class="num">${l.price ? fmtNum(l.price) : '-'}</td>
-                        <td class="num">${l.total ? fmtNum(l.total) : '-'}</td>
-                        <td class="num pos">${l.paid ? fmtNum(l.paid) : '-'}</td>
+                        <td class="num">${l.price ? fmtStatementMoney(l.price) : '-'}</td>
+                        <td class="num">${l.total ? fmtStatementMoney(l.total) : '-'}</td>
+                        <td class="num pos">${l.paid ? fmtStatementMoney(l.paid) : '-'}</td>
                         <td>${esc(l.notes)}</td>
-                        <td class="num"><strong>${fmtNum(running)}</strong></td>
+                        <td class="num"><strong>${fmtStatementMoney(running)}</strong></td>
                       </tr>
                     `;
                   }).join('')}
@@ -3076,10 +3091,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                 <tfoot>
                   <tr>
                     <td colspan="6">الإجمالي النهائي للفترة</td>
-                    <td class="num">${fmtNum(sumTotal)}</td>
-                    <td class="num">${fmtNum(sumPaid)}</td>
+                    <td class="num">${fmtStatementMoney(sumTotal)}</td>
+                    <td class="num">${fmtStatementMoney(sumPaid)}</td>
                     <td></td>
-                    <td class="num">${fmtNum(running)} ${esc(state.settings.currency)}</td>
+                    <td class="num">${fmtStatementMoney(running)} ${esc(state.settings.currency)}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -3110,8 +3125,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                     <td><strong>${esc(j.kind)}</strong></td>
                     <td>${esc(j.party)}</td>
                     <td>${esc(j.summary)}</td>
-                    <td class="num">${j.debit ? fmtNum(j.debit) : '-'}</td>
-                    <td class="num">${j.credit ? fmtNum(j.credit) : '-'}</td>
+                    <td class="num">${j.debit ? fmtStatementMoney(j.debit) : '-'}</td>
+                    <td class="num">${j.credit ? fmtStatementMoney(j.credit) : '-'}</td>
                   </tr>
                 `).join('')}
               </tbody>
