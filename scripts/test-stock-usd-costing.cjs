@@ -9,7 +9,7 @@ const state = {
     { id: 'raw', openingQty: 10, openingCost: 15000, openingCostCurrency: 'SYP', openingCostExchangeRate: 15000 },
     { id: 'purchased', openingQty: 0, openingCost: 0 },
     { id: 'cut', openingQty: 0, openingCost: 0 },
-    { id: 'unknown', openingQty: 4, openingCost: 100, openingCostCurrency: 'USD', openingCostExchangeRate: 0 }
+    { id: 'unknown', openingQty: 4, openingCost: 100, openingCostCurrency: 'SYP', openingCostExchangeRate: 0 }
   ],
   batches: [{ id: 'flex1', date: '2026-12-10', sourceType: 'flexible_conversion',
     inputMaterial: { itemId: 'raw', warehouseId: 'wh_main', qty: 10, unitCost: 15000, usdUnitCost: 1 }, outputs: [] }],
