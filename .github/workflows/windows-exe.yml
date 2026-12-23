@@ -2,6 +2,9 @@ name: Build Windows EXE
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - windows-desktop-exe
   push:
     branches:
       - windows-desktop-exe
