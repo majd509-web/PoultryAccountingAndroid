@@ -2142,6 +2142,81 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       `;
     }
 
+    // --- تصدير التقارير والفواتير إلى Excel وPDF ---
+    function exportHtmlExcel(filename, title, headers, rows, summaryRows = []) {
+      try {
+        const cell = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>body{font-family:Tahoma,Arial;direction:rtl}h2{text-align:center}table{border-collapse:collapse;width:100%}th,td{border:1px solid #64748b;padding:7px;text-align:right}th{background:#dbeafe;font-weight:bold}.sum{font-weight:bold;background:#f1f5f9}</style></head><body dir="rtl"><h2>'+cell(title)+'</h2><table dir="rtl"><thead><tr>'+headers.map(h=>'<th>'+cell(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+cell(v)+'</td>').join('')+'</tr>').join('')+summaryRows.map(r=>'<tr class="sum">'+r.map(v=>'<td>'+cell(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></body></html>';
+        const blob = new Blob(['\ufeff', html], {type:'application/vnd.ms-excel;charset=utf-8'});
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href=url; a.download=filename.toLowerCase().endsWith('.xls')?filename:filename+'.xls';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1500);
+        showToast('تم تجهيز ملف Excel');
+      } catch(e) { showToast('تعذر تصدير ملف Excel: '+(e.message||e),true); }
+    }
+
+    function exportPrintablePdf(title, headers, rows, summaryRows = [], meta = '') {
+      try {
+        const w = window.open('', '_blank');
+        if (!w) return showToast('اسمح بفتح نافذة الطباعة لإعداد PDF', true);
+        const cell = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        const tableRows = rows.map(r=>'<tr>'+r.map(v=>'<td>'+cell(v)+'</td>').join('')+'</tr>').join('');
+        const sums = summaryRows.map(r=>'<tr class="sum">'+r.map(v=>'<td>'+cell(v)+'</td>').join('')+'</tr>').join('');
+        const company = (state.settings && state.settings.companyName) || 'محاسبة مدبح الفروج';
+        w.document.open();
+        w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>'+cell(title)+'</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#111827;font-size:12px}h1{text-align:center;font-size:20px;margin:0 0 5px}h2{text-align:center;font-size:15px;margin:0 0 14px;color:#334155}.meta{margin:10px 0 14px;line-height:1.9;border:1px solid #cbd5e1;padding:8px;border-radius:5px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #64748b;padding:6px;text-align:right;vertical-align:top}th{background:#e2e8f0;font-weight:bold}.sum{font-weight:bold;background:#f1f5f9}.foot{margin-top:18px;display:flex;justify-content:space-between;color:#475569;font-size:11px}@media print{thead{display:table-header-group}tr{break-inside:avoid}}</style></head><body><h1>'+cell(company)+'</h1><h2>'+cell(title)+'</h2><div class="meta">'+cell(meta)+'</div><table><thead><tr>'+headers.map(h=>'<th>'+cell(h)+'</th>').join('')+'</tr></thead><tbody>'+tableRows+sums+'</tbody></table><div class="foot"><span>تم استخراج التقرير من برنامج محاسبة مدبح الفروج</span><span>'+cell(new Date().toLocaleDateString('en-CA'))+'</span></div><script>window.onload=function(){setTimeout(function(){window.print()},350)};<\/script></body></html>');
+        w.document.close();
+      } catch(e) { showToast('تعذر إعداد PDF: '+(e.message||e),true); }
+    }
+
+    function invoiceExportData(kind, id, format) {
+      const isSale = kind === 'sale';
+      const inv = (isSale ? state.salesInvoices : state.purchaseInvoices).find(x=>x.id===id);
+      if (!inv) return showToast('الفاتورة غير موجودة',true);
+      const party = isSale ? findCustomer(inv.customerId) : findSupplier(inv.supplierId);
+      const total = (inv.lines||[]).reduce((n,l)=>n+Number(l.qty||0)*Number(l.price||0),0);
+      const paid = inv.paymentType==='نقدي' ? total : Number(inv.paidAmount||0);
+      const remaining = Math.max(0,total-paid);
+      const headers=['الصنف / البيان','الكمية','الوحدة','سعر الوحدة','الإجمالي'];
+      const rows=(inv.lines||[]).map(l=>{
+        const item=l.itemId?findItem(l.itemId):null;
+        const qty=Number(l.qty||0), price=Number(l.price||0);
+        return [item?item.name:(l.desc||'—'),qty,item?item.unit:(isSale?'كغ':'وحدة'),price,qty*price];
+      });
+      const summary=[['الإجمالي','','','',total],['المدفوع','','','',paid],['المتبقي','','','',remaining]];
+      const title=(isSale?'فاتورة مبيع':'فاتورة شراء')+' رقم '+(inv.invNo||'');
+      const meta='التاريخ: '+(inv.date||'—')+' | '+(isSale?'الزبون: ':'المورد: ')+(party?.name||'—')+' | الهاتف: '+(party?.phone||'—')+' | طريقة الدفع: '+(inv.paymentType||'—')+' | العملة: '+(state.settings.currency||'');
+      const filename=(isSale?'فاتورة_مبيع_':'فاتورة_شراء_')+(inv.invNo||id);
+      if(format==='excel') exportHtmlExcel(filename+'.xls',title,headers,rows,summary);
+      else exportPrintablePdf(title,headers,rows,summary,meta);
+    }
+
+    function exportAccountStatement(format) {
+      const finalBal = lines.reduce((acc,x)=>acc+x.delta,openingBal);
+      let bal=openingBal;
+      const rows=[['—','—','رصيد افتتاحي','—','—','—','—','—',bal]];
+      lines.forEach(l=>{bal+=l.delta;rows.push([l.date,l.docNo,l.kind,l.itemName,l.qty?fmtDec(l.qty,1)+' '+l.unit:'—',l.price?fmtNum(l.price):'—',l.total?fmtNum(l.total):'—',l.paid?fmtNum(l.paid):'—',fmtNum(bal)]);});
+      const headers=['التاريخ','رقم المستند','نوع الحركة','الصنف / البيان','الكمية','السعر','الإجمالي','المدفوع','الرصيد التراكمي'];
+      const summary=[['','','إجمالي الفترة','','','',fmtNum(sumTotal),fmtNum(sumPaid),fmtNum(finalBal)]];
+      const title='كشف حساب '+targetLabel;
+      const meta='الفترة: من '+(dateFrom||'البداية')+' إلى '+(dateTo||'اليوم')+' | رصيد أول الفترة: '+fmtNum(openingBal)+' | الرصيد النهائي: '+fmtNum(finalBal)+' '+(state.settings.currency||'');
+      if(format==='excel') exportHtmlExcel('كشف_حساب_'+targetLabel+'.xls',title,headers,rows,summary);
+      else exportPrintablePdf(title,headers,rows,summary,meta);
+    }
+
+    function exportWarehouseInventory(format) {
+      const wh=warehouseList().find(w=>w.id===activeWarehouseId);
+      const rows=calcWarehouse(dateFrom,dateTo,activeWarehouseId);
+      const total=rows.reduce((n,w)=>n+Number(w.stockValue||0),0);
+      const headers=['رمز الصنف','الصنف','الوحدة','رصيد أول الفترة','وارد تفكيك','وارد شراء','وارد مناقلة','زيادة جرد','مبيع / صادر تقطيع','نقص جرد','صادر مناقلة','الرصيد الحالي','تكلفة الوحدة','قيمة المخزون'];
+      const data=rows.map(w=>[w.code,w.name,w.unit,fmtDec(w.openQty,1),fmtDec(w.inCutting,1),fmtDec(w.inPurchase,1),fmtDec(w.inTransfers,1),fmtDec(w.inAdjust,1),fmtDec(w.outSales+w.outCutting,1),fmtDec(w.outAdjust,1),fmtDec(w.outTransfers,1),fmtDec(w.closeQty,1),fmtNum(w.unitCost),fmtNum(w.stockValue)]);
+      const summary=[['','','','','','','','','','','','إجمالي قيمة المخزون','',fmtNum(total)+' '+(state.settings.currency||'')]];
+      const title='جرد مخزون — '+(wh?.name||'المستودع');
+      const meta='المستودع: '+(wh?.name||'—')+' | الفترة: من '+(dateFrom||'البداية')+' إلى '+(dateTo||'اليوم');
+      if(format==='excel') exportHtmlExcel('جرد_'+(wh?.name||'المستودع')+'.xls',title,headers,data,summary);
+      else exportPrintablePdf(title,headers,data,summary,meta);
+    }
+
     function viewSales() {
       const list = state.salesInvoices.filter(s => inPeriod(s.date, dateFrom, dateTo)).slice().reverse();
       return `
@@ -2183,6 +2258,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <td class="num pos">${fmtNum(paid)}</td>
                       <td class="num ${rem > 0 ? 'neg' : ''}">${fmtNum(rem)}</td>
                       <td style="white-space:nowrap;">
+                        <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('sale','${s.id}','pdf')">PDF</button>
+                        <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('sale','${s.id}','excel')">Excel</button>
                         <button type="button" class="btn btn-ghost btn-xs" onclick="openSaleModal('${s.id}')">تعديل</button>
                         <button type="button" class="btn btn-danger btn-xs" onclick="deleteSale('${s.id}')">حذف</button>
                       </td>
@@ -2239,6 +2316,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <td class="num pos">${fmtNum(paid)}</td>
                       <td class="num ${rem > 0 ? 'neg' : ''}">${fmtNum(rem)}</td>
                       <td style="white-space:nowrap;">
+                        <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('purchase','${p.id}','pdf')">PDF</button>
+                        <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('purchase','${p.id}','excel')">Excel</button>
                         <button type="button" class="btn btn-ghost btn-xs" onclick="openPurchaseModal('${p.id}')">تعديل</button>
                         <button type="button" class="btn btn-danger btn-xs" onclick="deletePurchase('${p.id}')">حذف</button>
                       </td>
@@ -2321,6 +2400,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
               <button type="button" class="btn btn-ghost btn-xs" onclick="openColdExpenseModal()">❄️ تسجيل مصروف تبريد</button>
               <button type="button" class="btn btn-emerald btn-xs" onclick="openItemModal()">+ إضافة صنف</button>
               <button type="button" class="btn btn-ghost btn-xs" onclick="openStockAdjustModal()">± تسوية جرد / تالف</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="exportWarehouseInventory('pdf')">📄 جرد PDF</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="exportWarehouseInventory('excel')">📊 جرد Excel</button>
             </div>
           </div>
           <div class="form-2col" style="margin-bottom:12px">
@@ -2687,6 +2768,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                 <button type="button" class="mode-btn ${stmtViewMode === 'detailed' ? 'active' : ''}" onclick="stmtViewMode='detailed'; renderApp();">كشف تفصيلي كامل</button>
               </div>
               <button type="button" class="btn btn-dark btn-xs" onclick="window.print()">🖨️ طباعة الكشف</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="exportAccountStatement('pdf')">📄 PDF</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="exportAccountStatement('excel')">📊 Excel</button>
             </div>
           </div>
 
