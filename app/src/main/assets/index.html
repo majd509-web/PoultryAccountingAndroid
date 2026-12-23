@@ -1600,7 +1600,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         warnFx('فاتورة مبيع', inv.invNo || inv.id, inv.currency || 'SYP', inv.exchangeRate);
         const paid = inv.paidAmount !== undefined && inv.paidAmount !== null ? Number(inv.paidAmount || 0) : (inv.paymentType === 'نقدي' ? total : 0);
         const paidSyp = historicalAmountToSyp(paid, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || ((inv.paidCurrency || inv.currency || 'SYP') === (inv.currency || 'SYP') ? inv.exchangeRate : 0));
-        warnFx('دفعة مبيع', inv.invNo || inv.id, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || inv.exchangeRate);
+        warnFx('دفعة مبيع', inv.invNo || inv.id, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || ((inv.paidCurrency || inv.currency || 'SYP') === (inv.currency || 'SYP') ? inv.exchangeRate : 0));
         const rem = Math.max(0, Number(totalSyp || 0) - Number(paidSyp || 0));
 
         if (inPeriod(inv.date, fromD, toD)) periodSales += Number(totalSyp || 0);
@@ -1624,7 +1624,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         warnFx('فاتورة شراء', inv.invNo || inv.id, inv.currency || 'SYP', inv.exchangeRate);
         const paid = inv.paidAmount !== undefined && inv.paidAmount !== null ? Number(inv.paidAmount || 0) : (inv.paymentType === 'نقدي' ? total : 0);
         const paidSyp = historicalAmountToSyp(paid, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || ((inv.paidCurrency || inv.currency || 'SYP') === (inv.currency || 'SYP') ? inv.exchangeRate : 0));
-        warnFx('دفعة شراء', inv.invNo || inv.id, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || inv.exchangeRate);
+        warnFx('دفعة شراء', inv.invNo || inv.id, inv.paidCurrency || inv.currency || 'SYP', inv.paidExchangeRate || ((inv.paidCurrency || inv.currency || 'SYP') === (inv.currency || 'SYP') ? inv.exchangeRate : 0));
         const rem = Math.max(0, Number(totalSyp || 0) - Number(paidSyp || 0));
 
         if (inPeriod(inv.date, fromD, toD)) periodPurchases += (inv.lines || []).reduce((sum,l)=>sum+(l.itemId && findItem(l.itemId) ? Number(historicalAmountToSyp(Number(l.qty||0)*Number(l.price||0),inv.currency||'SYP',inv.exchangeRate||0)||0) : 0),0);
@@ -1645,6 +1645,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       state.vouchers.forEach(v => {
         const amt = Number(v.amount || 0);
         const amtSyp = historicalAmountToSyp(amt, v.currency || 'SYP', v.exchangeRate || 0);
+        warnFx('سند', v.vchNo || v.id, v.currency || 'SYP', v.exchangeRate);
         if (v.type === 'سند قبض من زبون') {
           applyAcc(v.accountId || 'acc_cash', amt, v.date);
           const c = cusMap[v.partyId];
