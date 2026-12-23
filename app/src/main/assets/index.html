@@ -2860,12 +2860,33 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     function openGeneralAccountStatement(id){simpleMode=false;localStorage.setItem('poultry_simple_mode','false');stmtKind='account';stmtTargetId=id;stmtCurrency=generalCurrency;activeTab='statements';renderApp();}
     function setGeneralCurrency(v){generalCurrency=normalizeCurrency(v);renderApp();}
     function setGeneralParent(v){generalParentId=v;renderApp();}
+    function exportGeneralReportExcel(){
+      const currency=currencyLabel(generalCurrency),rows=[];
+      let headers=[],title='كشف عام',name='كشف_عام';
+      if(generalReportType==='customers'||generalReportType==='suppliers'){
+        const data=generalPartyRows(generalReportType,dateFrom,dateTo,generalCurrency);
+        title=generalReportType==='customers'?'كشف جميع الزبائن':'كشف جميع الموردين';name=generalReportType==='customers'?'كشف_جميع_الزبائن':'كشف_جميع_الموردين';
+        headers=['الاسم','رصيد أول المدة','الفواتير','الدفعات','الرصيد الختامي','حالة التحويل'];
+        data.forEach(r=>rows.push([r.name,r.missing.length?'غير متاح':r.opening,r.missing.length?'غير متاح':r.periodInvoices,r.missing.length?'غير متاح':r.periodPayments,r.missing.length?'غير متاح':r.close,r.missing.join('، ')]));
+      }else if(generalReportType==='expenses'){
+        const data=generalExpenseRows(dateFrom,dateTo,generalCurrency,generalParentId);
+        title='كشف المصاريف والتكاليف';name='كشف_المصاريف';
+        headers=['التاريخ','الحساب','نوع الحركة','البيان','المبلغ','حالة التحويل'];
+        data.forEach(r=>rows.push([r.date,r.account,r.kind,r.label,r.missing?'غير متاح':r.amount,r.missing?'سعر تاريخي ناقص':'مكتمل']));
+      }else{
+        const report=calcLedgerAndReports(dateFrom,dateTo),data=generalAccountTreeRows(generalParentId,dateFrom,dateTo,generalCurrency,report),parent=findAccount(generalParentId);
+        title='كشف شجرة الحسابات - '+(parent?.name||'');name='كشف_شجرة_الحسابات';
+        headers=['رمز الحساب','الحساب الابن','رصيد أول المدة','مدين الفترة','دائن الفترة','الرصيد الختامي','حالة التحويل'];
+        data.forEach(r=>rows.push([r.code,r.name,r.missing.length?'غير متاح':r.opening,r.missing.length?'غير متاح':r.periodDebit,r.missing.length?'غير متاح':r.periodCredit,r.missing.length?'غير متاح':r.close,r.missing.join('، ')]));
+      }
+      exportHtmlExcel(name+'_'+currency+'_'+(dateFrom||'البداية')+'_'+(dateTo||'اليوم')+'.xls',title+' • '+currency,headers,rows,[]);
+    }
     function viewGeneralReports(rep){
       const parents=state.accounts.filter(a=>state.accounts.some(x=>x.parentId===a.id)&& (generalReportType!=='expenses'||[a.id,...(accountDescendants(a.id)||[])].some(id=>{const x=findAccount(id);return x&&(['المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'].includes(x.category)||id==='acc_inv_cold'||id==='acc_exp_wages');})));
       if(generalReportType==='expenses'&&generalParentId&&!parents.some(a=>a.id===generalParentId))generalParentId='';
       if(generalReportType==='accounts'&&!generalParentId&&parents.length)generalParentId=parents[0].id;
       const opts=parents.map(a=>'<option value="'+esc(a.id)+'" '+(a.id===generalParentId?'selected':'')+'>'+esc(a.code)+' - '+esc(a.name)+'</option>').join('');
-      const controls='<div class="panel"><div class="panel-head"><div class="panel-title">📚 الكشوفات العامة</div><button class="btn btn-dark btn-xs no-print" onclick="window.print()">🖨️ طباعة / PDF</button></div><div class="form-2col no-print">'+
+      const controls='<div class="panel"><div class="panel-head"><div class="panel-title">📚 الكشوفات العامة</div><div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-xs" onclick="exportGeneralReportExcel()">📊 Excel</button><button class="btn btn-dark btn-xs" onclick="window.print()">🖨️ طباعة / PDF</button></div></div><div class="form-2col no-print">'+
         '<div class="field"><label>نوع الكشف</label><select onchange="setGeneralReportType(this.value)"><option value="customers" '+(generalReportType==='customers'?'selected':'')+'>جميع الزبائن</option><option value="suppliers" '+(generalReportType==='suppliers'?'selected':'')+'>جميع الموردين</option><option value="expenses" '+(generalReportType==='expenses'?'selected':'')+'>جميع المصاريف والتكاليف</option><option value="accounts" '+(generalReportType==='accounts'?'selected':'')+'>شجرة الحسابات حسب الأب</option></select></div>'+
         '<div class="field"><label>عملة الكشف</label><select onchange="setGeneralCurrency(this.value)"><option value="SYP" '+(generalCurrency==='SYP'?'selected':'')+'>الليرة السورية</option><option value="USD" '+(generalCurrency==='USD'?'selected':'')+'>الدولار الأمريكي</option></select></div>'+
         '<div class="field"><label>من تاريخ</label><input type="date" value="'+esc(dateFrom)+'" onchange="dateFrom=this.value;renderApp()"/></div><div class="field"><label>إلى تاريخ</label><input type="date" value="'+esc(dateTo)+'" onchange="dateTo=this.value;renderApp()"/></div>'+
