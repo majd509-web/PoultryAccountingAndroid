@@ -2,13 +2,9 @@ name: Build Windows EXE
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches:
-      - windows-desktop-exe
   push:
     branches:
-      - windows-desktop-exe
-      - fix/cold-storage-costing-and-updater
+      - build/windows-actions-v1
     paths:
       - 'app/src/main/assets/index.html'
       - 'desktop/**'
@@ -17,36 +13,62 @@ on:
       - 'scripts/**'
       - '.github/workflows/windows-exe.yml'
 
+permissions:
+  contents: read
+
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Validate embedded JavaScript syntax
+
+      - name: Validate embedded JavaScript
         run: node scripts/validate-inline-js.cjs
-      - name: Run warehouse cooling-cost regression tests
+
+      - name: Test warehouse cooling-costing calculations
         run: node scripts/test-cold-costing.cjs
-      - name: Run offline updater validation tests
+
+      - name: Test multi-currency invoice and payment ledger
+        run: node scripts/test-multi-currency.cjs
+
+      - name: Test general historical-currency reports
+        run: node scripts/test-general-reports.cjs
+
+      - name: Test historical USD inventory costing
+        run: node scripts/test-stock-usd-costing.cjs
+
+      - name: Test offline local updater
         run: node scripts/test-local-updater.cjs
+
+      - name: Test offline patch updater
+        run: node scripts/test-patch-updater.cjs
+
       - name: Install dependencies
         run: npm install
+
       - name: Build 32-bit and 64-bit Windows installers
         run: npm run dist:win
-      - name: Verify both installer architectures
+
+      - name: Verify both installer files
         shell: pwsh
         run: |
-          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.1-ia32.exe"
-          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.1-x64.exe"
-          if (-not $x86 -or -not $x64) { throw "Expected both ia32 and x64 installers." }
-      - name: Upload installer
+          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.2-ia32.exe"
+          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.2-x64.exe"
+          if (-not $x86 -or -not $x64) {
+            throw "Missing one or both Windows installers (ia32/x64)."
+          }
+
+      - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
-          name: PoultryAccounting-Windows-Installer
+          name: PoultryAccounting-Windows-1.0.2
           path: release/*.exe
           if-no-files-found: error
           retention-days: 14
