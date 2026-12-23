@@ -1296,6 +1296,22 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const base = amountToSyp(amount, fromCurrency, rateSypPerUsd);
       return base === null ? null : amountFromSyp(base, toCurrency, rateSypPerUsd);
     }
+    function invoicePaymentSummary(inv) {
+      const total = (inv.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
+      const invoiceCurrency = normalizeCurrency(inv.currency || 'SYP');
+      const invoiceRate = currencyRate(invoiceCurrency, inv.exchangeRate || (invoiceCurrency === 'SYP' ? 1 : 0));
+      const legacyCash = inv.paidAmount === undefined || inv.paidAmount === null;
+      const paid = legacyCash && inv.paymentType === 'نقدي' ? total : Number(inv.paidAmount || 0);
+      const paidCurrency = normalizeCurrency(inv.paidCurrency || invoiceCurrency);
+      const paidRate = currencyRate(paidCurrency, inv.paidExchangeRate || (paidCurrency === invoiceCurrency ? invoiceRate : (paidCurrency === 'SYP' ? 1 : 0)));
+      const totalSyp = amountToSyp(total, invoiceCurrency, invoiceRate);
+      const paidSyp = amountToSyp(paid, paidCurrency, paidRate);
+      const remaining = totalSyp === null || paidSyp === null
+        ? null
+        : amountFromSyp(Math.max(0, totalSyp - paidSyp), invoiceCurrency, invoiceRate);
+      return { total, invoiceCurrency, paid, paidCurrency, remaining, fxMissing: remaining === null };
+    }
+
     function cashAccountOptions(currency = 'SYP', selectedId = '') {
       const code = normalizeCurrency(currency);
       return state.accounts.filter(a => ['acc_cash', 'acc_bank', 'acc_cash_usd'].includes(a.id) && normalizeCurrency(a.currency) === code)
@@ -2344,9 +2360,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
               </thead>
               <tbody>
                 ${list.map(s => {
-                  const total = (s.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-                  const paid = s.paidAmount !== undefined && s.paidAmount !== null ? Number(s.paidAmount || 0) : (s.paymentType === 'نقدي' ? total : 0);
-                  const rem = Math.max(0, total - paid);
+                  const payment = invoicePaymentSummary(s);
+                  const { total, invoiceCurrency, paid, paidCurrency, remaining, fxMissing } = payment;
                   const desc = (s.lines || []).map(l => `${findItem(l.itemId)?.name || 'صنف'} (${fmtDec(l.qty, 1)} كغ × ${fmtNum(l.price)})`).join(' + ');
                   return `
                     <tr>
@@ -2355,9 +2370,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <td><strong>${esc(findCustomer(s.customerId)?.name || 'زبون')}</strong></td>
                       <td><span class="pill ${s.paymentType === 'نقدي' ? 'pill-green' : 'pill-amber'}">${esc(s.paymentType)}</span></td>
                       <td>${esc(desc)}</td>
-                      <td class="num"><strong>${fmtNum(total)}</strong></td>
-                      <td class="num pos">${fmtNum(paid)}</td>
-                      <td class="num ${rem > 0 ? 'neg' : ''}">${fmtNum(rem)}</td>
+                      <td class="num"><strong>${fmtNum(total)} ${currencyLabel(invoiceCurrency)}</strong></td>
+                      <td class="num pos">${fmtNum(paid)} ${currencyLabel(paidCurrency)}</td>
+                      <td class="num ${!fxMissing && remaining > 0 ? 'neg' : ''}">${fxMissing ? '<span class="warn">سعر صرف تاريخي مفقود</span>' : fmtNum(remaining) + ' ' + currencyLabel(invoiceCurrency)}</td>
                       <td style="white-space:nowrap;">
                         <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('sale','${s.id}','pdf')">PDF</button>
                         <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('sale','${s.id}','excel')">Excel</button>
@@ -2401,9 +2416,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
               </thead>
               <tbody>
                 ${list.map(p => {
-                  const total = (p.lines || []).reduce((sum, l) => sum + Number(l.qty || 0) * Number(l.price || 0), 0);
-                  const paid = p.paidAmount !== undefined && p.paidAmount !== null ? Number(p.paidAmount || 0) : (p.paymentType === 'نقدي' ? total : 0);
-                  const rem = Math.max(0, total - paid);
+                  const payment = invoicePaymentSummary(p);
+                  const { total, invoiceCurrency, paid, paidCurrency, remaining, fxMissing } = payment;
                   const desc = (p.lines || []).map(l => `${l.itemId ? (findItem(l.itemId)?.name || '') : l.desc} (${fmtDec(l.qty, 1)} × ${fmtNum(l.price)})`).join(' + ');
                   return `
                     <tr>
@@ -2413,9 +2427,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <td>${esc(findAccount(p.targetAccountId)?.name || '')}</td>
                       <td><span class="pill ${p.paymentType === 'نقدي' ? 'pill-green' : 'pill-amber'}">${esc(p.paymentType)}</span></td>
                       <td>${esc(desc)}</td>
-                      <td class="num"><strong>${fmtNum(total)}</strong></td>
-                      <td class="num pos">${fmtNum(paid)}</td>
-                      <td class="num ${rem > 0 ? 'neg' : ''}">${fmtNum(rem)}</td>
+                      <td class="num"><strong>${fmtNum(total)} ${currencyLabel(invoiceCurrency)}</strong></td>
+                      <td class="num pos">${fmtNum(paid)} ${currencyLabel(paidCurrency)}</td>
+                      <td class="num ${!fxMissing && remaining > 0 ? 'neg' : ''}">${fxMissing ? '<span class="warn">سعر صرف تاريخي مفقود</span>' : fmtNum(remaining) + ' ' + currencyLabel(invoiceCurrency)}</td>
                       <td style="white-space:nowrap;">
                         <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('purchase','${p.id}','pdf')">PDF</button>
                         <button type="button" class="btn btn-ghost btn-xs" onclick="invoiceExportData('purchase','${p.id}','excel')">Excel</button>
