@@ -2797,22 +2797,34 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       (state.transfers||[]).forEach(t=>{if(Number(t.coldStorageCost||0)>0)push('acc_inv_cold',t.date,t.coldStorageCost,'SYP',0,'تبريد مناقلة '+t.id);});
       return events;
     }
-    function generalAccountTreeRows(parentId,fromD,toD,target){
+    function generalAccountTreeRows(parentId,fromD,toD,target,rep){
       const children=state.accounts.filter(a=>(a.parentId||'')===parentId),events=generalAccountEvents();
       const descendants=id=>[id,...state.accounts.filter(a=>a.parentId===id).flatMap(a=>descendants(a.id))];
       return children.map(child=>{
-        const ids=new Set(descendants(child.id)),selected=events.filter(e=>ids.has(e.accountId));
+        const ids=descendants(child.id);
         let opening=0,periodDebit=0,periodCredit=0,close=0,missing=[];
-        selected.forEach(e=>{
-          const value=generalConvertAmount(e.amount,e.currency,e.rate,target);
-          if(value===null){missing.push(e.label);return;}
-          if(!e.date||(fromD&&e.date<fromD))opening+=value;
-          else if((!fromD||e.date>=fromD)&&(!toD||e.date<=toD)){
-            const account=findAccount(e.accountId);
-            if((account?.nature||'مدين')==='دائن'){if(value>=0)periodCredit+=value;else periodDebit+=Math.abs(value);}
-            else{if(value>=0)periodDebit+=value;else periodCredit+=Math.abs(value);}
+        ids.forEach(id=>{
+          const account=findAccount(id);
+          const accountEvents=events.filter(e=>e.accountId===id);
+          if(target==='SYP'&&normalizeCurrency(account?.currency||'SYP')==='SYP'){
+            accountEvents.forEach(e=>{if(generalConvertAmount(e.amount,e.currency,e.rate,target)===null)missing.push(e.label);});
+            const bal=Number(rep?.accBal?.[id]||0),debit=Number(rep?.accDebit?.[id]||0),credit=Number(rep?.accCredit?.[id]||0);
+            opening+=((account?.nature||'مدين')==='دائن'?bal-credit+debit:bal-debit+credit);
+            periodDebit+=debit;periodCredit+=credit;close+=bal;
+          }else{
+            accountEvents.forEach(e=>{
+              const value=generalConvertAmount(e.amount,e.currency,e.rate,target);
+              if(value===null){missing.push(e.label);return;}
+              if(!e.date||(fromD&&e.date<fromD))opening+=value;
+              else if((!fromD||e.date>=fromD)&&(!toD||e.date<=toD)){
+                if((account?.nature||'مدين')==='دائن'){if(value>=0)periodCredit+=value;else periodDebit+=Math.abs(value);}
+                else{if(value>=0)periodDebit+=value;else periodCredit+=Math.abs(value);}
+              }
+              if(!toD||!e.date||e.date<=toD)close+=value;
+            });
+            if(target==='USD'&&id==='acc_inv_cold'&&(Number(rep?.accBal?.[id]||0)!==0||Number(rep?.accDebit?.[id]||0)!==0||Number(rep?.accCredit?.[id]||0)!==0))missing.push('تقييم مخزون التبريد المتبقي لا يملك توزيعاً تاريخياً بالدولار');
+            if(target==='USD'&&id==='acc_cogs_cold'&&(Number(rep?.accDebit?.[id]||0)!==0||Number(rep?.accCredit?.[id]||0)!==0))missing.push('تكلفة التبريد المحملة على المبيعات لا تملك قيمة تاريخية بالدولار');
           }
-          if(!toD||!e.date||e.date<=toD)close+=value;
         });
         return {id:child.id,code:child.code,name:child.name,opening,periodDebit,periodCredit,close,missing:[...new Set(missing)]};
       });
@@ -2860,7 +2872,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+esc(r.account)+'</td><td>'+esc(r.kind)+'</td><td>'+esc(r.label)+'</td><td class="num">'+(r.missing?'غير متاح':fmtNum(r.amount))+'</td></tr>').join('')+
           (!rows.length?'<tr><td colspan="5">لا توجد حركات.</td></tr>':'')+'</tbody><tfoot><tr><th colspan="4">إجمالي الكشف</th><th class="num">'+(missing?'غير متاح':fmtNum(total))+'</th></tr></tfoot></table></div><div class="panel-foot">يشمل مصاريف السندات والذبح والتقطيع والتبريد المخزني ومناقلات التبريد. التبريد المخزني يظهر كتكلِفة محملة على المخزون لا كمصروف تشغيلي.</div></div>';
       }else{
-        const rows=generalAccountTreeRows(generalParentId,dateFrom,dateTo,generalCurrency),parent=findAccount(generalParentId),missing=rows.some(r=>r.missing.length),totals=rows.reduce((a,r)=>({opening:a.opening+r.opening,debit:a.debit+r.periodDebit,credit:a.credit+r.periodCredit,close:a.close+r.close}),{opening:0,debit:0,credit:0,close:0});
+        const rows=generalAccountTreeRows(generalParentId,dateFrom,dateTo,generalCurrency,rep),parent=findAccount(generalParentId),missing=rows.some(r=>r.missing.length),totals=rows.reduce((a,r)=>({opening:a.opening+r.opening,debit:a.debit+r.periodDebit,credit:a.credit+r.periodCredit,close:a.close+r.close}),{opening:0,debit:0,credit:0,close:0});
         body='<div class="panel"><div class="panel-title">أرصدة أبناء الفرع: '+esc(parent?.name||'')+' • '+currencyLabel(generalCurrency)+'</div><div class="tbl-wrap"><table><thead><tr><th>الرمز</th><th>الحساب الابن (مع فروعه)</th><th>أول المدة</th><th>مدين الفترة</th><th>دائن الفترة</th><th>الرصيد الختامي</th><th>الحالة</th><th>التفاصيل</th></tr></thead><tbody>'+
           rows.map(r=>'<tr><td>'+esc(r.code)+'</td><td><strong>'+esc(r.name)+'</strong></td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.opening))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodDebit))+'</td><td class="num">'+(r.missing.length?'غير متاح':fmtNum(r.periodCredit))+'</td><td class="num"><strong>'+(r.missing.length?'غير متاح':fmtNum(r.close))+'</strong></td><td>'+(r.missing.length?'<span class="pill pill-warn">سعر تاريخي ناقص / مراجعة</span>':'<span class="pill pill-ok">مكتمل</span>')+'</td><td><button class="btn btn-ghost btn-xs" onclick="openGeneralAccountStatement(\''+esc(r.id)+'\')">كشف تفصيلي</button></td></tr>').join('')+
           (!rows.length?'<tr><td colspan="8">لا توجد حسابات فرعية مباشرة.</td></tr>':'')+'</tbody><tfoot><tr><th colspan="2">إجمالي الفرع</th><th class="num">'+(missing?'غير متاح':fmtNum(totals.opening))+'</th><th class="num">'+(missing?'غير متاح':fmtNum(totals.debit))+'</th><th class="num">'+(missing?'غير متاح':fmtNum(totals.credit))+'</th><th class="num">'+(missing?'غير متاح':fmtNum(totals.close))+'</th><th colspan="2"></th></tr></tfoot></table></div><div class="callout">كل ابن يجمع حساباته الفرعية. أي حركة لا نملك سعرها التاريخي تمنع اعتماد رصيد الفرع.</div></div>';
@@ -3061,6 +3073,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       } else if (stmtKind === 'account' && stmtTargetId) {
         const account=findAccount(stmtTargetId);
         const events=generalAccountEvents().filter(e=>e.accountId===stmtTargetId);
+        const accountRep=calcLedgerAndReports(dateFrom,dateTo);
+        if(['acc_inv_cold','acc_cogs_cold'].includes(stmtTargetId)&&(Number(accountRep.accBal[stmtTargetId]||0)!==0||Number(accountRep.accDebit[stmtTargetId]||0)!==0||Number(accountRep.accCredit[stmtTargetId]||0)!==0))statementFxWarnings.push('حركة التبريد تتطلب كشف توزيع تكلفة المخزون، ولا يمكن عرض دفتر حساب كامل من سجل المصروفات وحده');
         events.forEach(e=>{
           const amount=generalConvertAmount(e.amount,e.currency,e.rate,stmtCurrency);
           if(amount===null){statementFxWarnings.push(e.label);return;}
