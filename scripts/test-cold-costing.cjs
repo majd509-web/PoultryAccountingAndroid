@@ -4,7 +4,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
 const start = html.indexOf('    function calcWarehouse(');
-const end = html.indexOf('\\n    function calcLedgerAndReports', start);
+const end = html.indexOf('\n    function calcLedgerAndReports', start);
 assert(start >= 0 && end > start, 'calcWarehouse function boundaries must exist');
 const source = html.slice(start, end);
 const inPeriod = (date, from, to) => (!from || date >= from) && (!to || date <= to);
@@ -22,13 +22,11 @@ function calculate(state) {
     inPeriod,
     findItem: id => state.items.find(item => item.id === id)
   };
-  return vm.runInNewContext(source + '\\ncalcWarehouse', context);
+  return vm.runInNewContext(source + '\ncalcWarehouse', context);
 }
 function row(state, warehouseId) {
   return calculate(state)('', '', warehouseId).find(item => item.id === 'A');
 }
-
-// 100 kg + 100 cooling cost, then another 100 kg: remaining cooling is 0.5 per kg.
 {
   const s = makeState();
   s.purchaseInvoices = [
@@ -40,8 +38,6 @@ function row(state, warehouseId) {
   assert.equal(x.closeQty, 200);
   assert.equal(x.coldStockValue / x.closeQty, 0.5);
 }
-
-// Cooling cost remains pending in an empty warehouse and attaches to later stock.
 {
   const s = makeState();
   s.coldExpenses = [{ date: '2026-01-01', warehouseId: 'wh1', amount: 100 }];
@@ -50,8 +46,6 @@ function row(state, warehouseId) {
   assert.equal(x.closeQty, 100);
   assert.equal(x.coldStockValue, 100);
 }
-
-// Previously sold stock keeps its cooling share when new stock arrives later.
 {
   const s = makeState();
   s.purchaseInvoices = [
@@ -62,10 +56,8 @@ function row(state, warehouseId) {
   s.salesInvoices = [{ date: '2026-01-03', warehouseId: 'wh1', lines: [{ itemId: 'A', qty: 50, price: 20, warehouseId: 'wh1' }] }];
   const x = row(s, 'wh1');
   assert.equal(x.closeQty, 150);
-  assert.equal(x.coldStockValue, 50); // 50 was released with the historical sale.
+  assert.equal(x.coldStockValue, 50);
 }
-
-// Cooling cost follows the transferred stock to another warehouse.
 {
   const s = makeState();
   s.warehouses.push({ id: 'wh2', name: 'مستودع ثانٍ' });
@@ -79,5 +71,4 @@ function row(state, warehouseId) {
   assert.equal(from.coldStockValue, 50);
   assert.equal(to.coldStockValue, 50);
 }
-
 console.log('Passed 4 warehouse cooling-cost regression tests.');
