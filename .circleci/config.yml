@@ -16,11 +16,25 @@ jobs:
             node --version
             npm --version
       - run:
+          name: Validate embedded JavaScript
+          command: node scripts/validate-inline-js.cjs
+      - run:
+          name: Test warehouse cooling-costing calculations
+          command: node scripts/test-cold-costing.cjs
+      - run:
+          name: Test offline local updater validation
+          command: node scripts/test-local-updater.cjs
+      - run:
           name: Install dependencies
           command: npm install
       - run:
-          name: Build Windows installer
+          name: Build 32-bit and 64-bit Windows installers
           command: npm run dist:win
+      - run:
+          name: Verify both installer files
+          command: |
+            if (!(Test-Path "release/PoultryAccounting-Setup-1.0.1-ia32.exe")) { throw "Missing ia32 installer" }
+            if (!(Test-Path "release/PoultryAccounting-Setup-1.0.1-x64.exe")) { throw "Missing x64 installer" }
       - store_artifacts:
           path: release
           destination: windows-installer
