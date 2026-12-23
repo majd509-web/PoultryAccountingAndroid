@@ -2712,7 +2712,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="field"><label>إلى المستودع</label><select id="f-tr-to">${whs.map((w,i)=>`<option value="${esc(w.id)}" ${i===1?'selected':''}>${esc(w.name)}</option>`).join('')}</select></div>
           
           <div class="field"><label>تكلفة النقل (اختياري)</label><input id="f-tr-cost" type="number" min="0" value="0"/></div><div class="field"><label>كلفة تبريد إضافية للمستودع المستلم (اختياري)</label><input id="f-tr-cold-cost" type="number" min="0" value="0"/></div>
-          <div class="field"><label>الدفع من</label><select id="f-tr-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>عملة تكاليف المناقلة</label><select id="f-tr-cost-currency"><option value="SYP">الليرة السورية</option><option value="USD">الدولار الأمريكي</option></select></div>
+          <div class="field"><label>سعر الصرف التاريخي (ل.س لكل $)</label><input id="f-tr-cost-rate" type="number" min="0.000001" step="any" placeholder="أدخل سعر يوم المناقلة"/></div>
+          <div class="field"><label>الدفع من</label><select id="f-tr-pay">${state.accounts.filter(a=>['acc_cash','acc_bank','acc_cash_usd','acc_bank_usd'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)} • ${currencyLabel(a.currency||'SYP')}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-tr-notes"/></div>
         </div>`,
         `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-sky" onclick="saveTransfer()">تنفيذ المناقلة</button>`);
@@ -2731,6 +2733,12 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const from=document.getElementById('f-tr-from').value,to=document.getElementById('f-tr-to').value,cost=Number(document.getElementById('f-tr-cost').value||0),coldCost=Number(document.getElementById('f-tr-cold-cost').value||0),date=document.getElementById('f-tr-date').value||isoDate(0);
       if(from===to)return showToast('اختر مستودعين مختلفين',true);
       if(cost<0||coldCost<0)return showToast('تحقق من التكاليف المدخلة',true);
+      const transferCostTx=(cost>0||coldCost>0)?readTransactionCurrency('f-tr-cost-currency','f-tr-cost-rate'):{currency:'SYP',exchangeRate:0};
+      if(!transferCostTx)return;
+      const payAccount=document.getElementById('f-tr-pay').value;
+      if((cost>0||coldCost>0)&&(!payAccount||normalizeCurrency(findAccount(payAccount)?.currency||'SYP')!==transferCostTx.currency))return showToast('اختر صندوقاً مطابقاً لعملة تكاليف المناقلة',true);
+      const transportCostSyp=historicalAmountToSyp(cost,transferCostTx.currency,transferCostTx.exchangeRate),coldStorageCostSyp=historicalAmountToSyp(coldCost,transferCostTx.currency,transferCostTx.exchangeRate);
+      if(cost>0&&transportCostSyp===null||coldCost>0&&coldStorageCostSyp===null)return showToast('تعذر تحويل تكلفة المناقلة إلى عملة الأساس',true);
       const lines=[],required={};
       document.querySelectorAll('.f-tr-row').forEach(row=>{const itemId=row.querySelector('.tr-item').value,qty=Number(row.querySelector('.tr-qty').value||0);if(qty>0){lines.push({itemId,qty});required[itemId]=(required[itemId]||0)+qty;}});
       if(!lines.length)return showToast('أدخل صنفاً وكمية صحيحة',true);
@@ -2738,17 +2746,16 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       for(const [itemId,qty] of Object.entries(required)){const row=stock.find(x=>x.id===itemId);if(!row||qty>row.closeQty+0.0001)return showToast('الكمية تتجاوز الرصيد المتاح للصنف: '+(findItem(itemId)?.name||''),true);}
       const transferId='tr_'+Date.now();
       state.transfers=state.transfers||[];
-      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,coldStorageCost:coldCost,notes:document.getElementById('f-tr-notes').value.trim()});
+      state.transfers.push({id:transferId,date,fromWarehouseId:from,toWarehouseId:to,lines,transportCost:cost,transportCostSyp:transportCostSyp||0,coldStorageCost:coldCost,coldStorageCostSyp:coldStorageCostSyp||0,transferCostCurrency:transferCostTx.currency,transferCostExchangeRate:transferCostTx.exchangeRate,notes:document.getElementById('f-tr-notes').value.trim()});
       const itemNames=lines.map(l=>findItem(l.itemId)?.name||l.itemId).join('، ');
-      const payAccount=document.getElementById('f-tr-pay').value;
       if(cost>0){
         if(!state.accounts.some(a=>a.id==='acc_exp_trans'))state.accounts.push({id:'acc_exp_trans',code:'621',name:'نقل وتوزيع الطلبات',category:'المصاريف العمومية',costCenter:'المبيعات والتوزيع',nature:'مدين',opening:0});
-        state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:payAccount,amount:cost,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+itemNames});
+        state.vouchers.push({id:'vch_'+transferId,vchNo:'TR-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_exp_trans',accountId:payAccount,amount:cost,currency:transferCostTx.currency,exchangeRate:transferCostTx.exchangeRate,notes:'أجرة نقل مناقلة: '+warehouseName(from)+' إلى '+warehouseName(to)+' • '+itemNames});
       }
       if(coldCost>0){
         if(!state.accounts.some(a=>a.id==='acc_inv_cold'))state.accounts.push({id:'acc_inv_cold',code:'104',name:'كلفة تبريد مخزون البراد',category:'الأصول المتداولة',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
         if(!state.accounts.some(a=>a.id==='acc_cogs_cold'))state.accounts.push({id:'acc_cogs_cold',code:'502',name:'تكلفة التبريد المحملة على المبيعات',category:'تكلفة المبيعات',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
-        state.vouchers.push({id:'vch_cold_'+transferId,vchNo:'CL-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_inv_cold',accountId:payAccount,amount:coldCost,notes:'رسملة كلفة تبريد بضاعة: '+warehouseName(to)+' • '+itemNames});
+        state.vouchers.push({id:'vch_cold_'+transferId,vchNo:'CL-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_inv_cold',accountId:payAccount,amount:coldCost,currency:transferCostTx.currency,exchangeRate:transferCostTx.exchangeRate,notes:'رسملة كلفة تبريد بضاعة: '+warehouseName(to)+' • '+itemNames});
       }
       persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث كلفة المخزون');
     }
