@@ -1495,32 +1495,38 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           if(openingUsd===null)x.unknownUsdQty+=q;else x.usdValue+=q*openingUsd;
         }
       });
+      if(!fromD)openingSnapshot=snapshot();
       const snapshot=()=>{
         const copy={};
         Object.keys(balances).forEach(wh=>{copy[wh]={};Object.keys(balances[wh]).forEach(id=>copy[wh][id]={...balances[wh][id]});});
         copy.__pendingCold={...pendingCold};
         return copy;
       };
-      let openingSnapshot=fromD?null:snapshot(),closeSnapshot=null;
+      let openingSnapshot=null,closeSnapshot=null;
       const apply=e=>{
         if(e.kind==='in'){
           const x=ensure(e.wh,e.itemId),q=Math.max(0,e.qty);
           x.qty+=q;x.value+=q*Math.max(0,Number(e.unitCost||0));x.coldValue+=Math.max(0,Number(e.coldValue||0));
+          if(e.usdUnitCost!==null&&e.usdUnitCost!==undefined&&Number.isFinite(Number(e.usdUnitCost)))x.usdValue+=q*Math.max(0,Number(e.usdUnitCost));else x.unknownUsdQty+=q;
           rebalance(e.wh);
         }else if(e.kind==='out'){
           const x=ensure(e.wh,e.itemId),q=Math.min(Math.max(0,e.qty),Math.max(0,x.qty)),ratio=x.qty>0?q/x.qty:0;
-          x.qty-=q;x.value=Math.max(0,x.value*(1-ratio));x.coldValue=Math.max(0,x.coldValue*(1-ratio));
+          x.qty-=q;x.value=Math.max(0,x.value*(1-ratio));x.coldValue=Math.max(0,x.coldValue*(1-ratio));x.usdValue=Math.max(0,x.usdValue*(1-ratio));x.unknownUsdQty=Math.max(0,x.unknownUsdQty*(1-ratio));
           rebalance(e.wh);
         }else if(e.kind==='adjust'){
           const x=ensure(e.wh,e.itemId),q=Number(e.qty||0);
-          if(q>0){const avg=x.qty>0?x.value/x.qty:Number(findItem(e.itemId)?.openingCost||findItem(e.itemId)?.wholesale||0);x.qty+=q;x.value+=q*avg;}
-          else{const take=Math.min(-q,Math.max(0,x.qty)),ratio=x.qty>0?take/x.qty:0;x.qty-=take;x.value=Math.max(0,x.value*(1-ratio));x.coldValue=Math.max(0,x.coldValue*(1-ratio));}
+          if(q>0){
+            const item=findItem(e.itemId),avg=x.qty>0?x.value/x.qty:Number(item?.openingCost||item?.wholesale||0);
+            const avgUsd=x.qty>0&&x.unknownUsdQty<=0.00000001?x.usdValue/x.qty:(x.qty<=0?historicalConvert(Number(item?.openingCost||item?.wholesale||0),item?.openingCostCurrency||'SYP',item?.openingCostExchangeRate||0,'USD',item?.openingCostExchangeRate||0):null);
+            x.qty+=q;x.value+=q*avg;
+            if(avgUsd===null)x.unknownUsdQty+=q;else x.usdValue+=q*avgUsd;
+          }else{const take=Math.min(-q,Math.max(0,x.qty)),ratio=x.qty>0?take/x.qty:0;x.qty-=take;x.value=Math.max(0,x.value*(1-ratio));x.coldValue=Math.max(0,x.coldValue*(1-ratio));x.usdValue=Math.max(0,x.usdValue*(1-ratio));x.unknownUsdQty=Math.max(0,x.unknownUsdQty*(1-ratio));}
           rebalance(e.wh);
         }else if(e.kind==='transfer'){
           const src=ensure(e.from,e.itemId),dst=ensure(e.to,e.itemId),q=Math.min(Math.max(0,e.qty),Math.max(0,src.qty)),ratio=src.qty>0?q/src.qty:0;
-          const movedValue=src.value*ratio,movedCold=src.coldValue*ratio;
-          src.qty-=q;src.value=Math.max(0,src.value-movedValue);src.coldValue=Math.max(0,src.coldValue-movedCold);
-          dst.qty+=q;dst.value+=movedValue;dst.coldValue+=movedCold+Math.max(0,e.coldCost||0);
+          const movedValue=src.value*ratio,movedCold=src.coldValue*ratio,movedUsd=src.usdValue*ratio,movedUnknown=src.unknownUsdQty*ratio;
+          src.qty-=q;src.value=Math.max(0,src.value-movedValue);src.coldValue=Math.max(0,src.coldValue-movedCold);src.usdValue=Math.max(0,src.usdValue-movedUsd);src.unknownUsdQty=Math.max(0,src.unknownUsdQty-movedUnknown);
+          dst.qty+=q;dst.value+=movedValue;dst.coldValue+=movedCold+Math.max(0,e.coldCost||0);dst.usdValue+=movedUsd;dst.unknownUsdQty+=movedUnknown;
           rebalance(e.from);rebalance(e.to);
         }else if(e.kind==='coldExpense'){
           const wh=e.wh;
@@ -1553,13 +1559,16 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const openPendingColdValue=warehouseId?Number(openingSnapshot.__pendingCold?.[warehouseId]||0):Object.values(openingSnapshot.__pendingCold||{}).reduce((n,v)=>n+Number(v||0),0);
         const pendingColdValue=warehouseId?Number(closeSnapshot.__pendingCold?.[warehouseId]||0):Object.values(closeSnapshot.__pendingCold||{}).reduce((n,v)=>n+Number(v||0),0);
         const unitCost=closeQty>0?stockValue/closeQty:Number(item.openingCost||item.wholesale||0);
+        const usdValue=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'usdValue'):sumSnapshot(closeSnapshot,item.id,'usdValue');
+        const unknownUsdQty=warehouseId?snapValue(closeSnapshot,warehouseId,item.id,'unknownUsdQty'):sumSnapshot(closeSnapshot,item.id,'unknownUsdQty');
+        const usdUnitCost=closeQty>0&&unknownUsdQty<=0.00000001?usdValue/closeQty:null;
         let inCutting=0,inPurchase=0,outSales=0,outCutting=0,inTransfers=0,outTransfers=0,inAdjust=0,outAdjust=0;
         state.batches.forEach(b=>{const inside=inPeriod(b.date,fromD,toD);if(!inside)return;if(b.inputMaterial){if(b.inputMaterial.itemId===item.id&&(!warehouseId||(b.inputMaterial.warehouseId||'wh_main')===warehouseId))outCutting+=Number(b.inputMaterial.qty||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id&&(!warehouseId||(c.warehouseId||'wh_main')===warehouseId))inCutting+=Number(c.weight||0);});}else{if(warehouseId&&(b.warehouseId||'wh_main')!==warehouseId)return;if(b.sourceType==='raw_stock'&&item.id==='itm_live')outCutting+=Number(b.liveWeight||0);analyzeBatch(b).cutRows.forEach(c=>{if(c.itemId===item.id)inCutting+=Number(c.weight||0);});}});
         state.purchaseInvoices.forEach(p=>{if(!inPeriod(p.date,fromD,toD))return;(p.lines||[]).forEach(l=>{if(l.itemId===item.id&&(!warehouseId||(l.warehouseId||p.warehouseId||'wh_main')===warehouseId))inPurchase+=Number(l.qty||0);});});
         state.salesInvoices.forEach(v=>{if(!inPeriod(v.date,fromD,toD))return;(v.lines||[]).forEach(l=>{if(l.itemId===item.id&&(!warehouseId||(l.warehouseId||v.warehouseId||'wh_main')===warehouseId))outSales+=Number(l.qty||0);});});
         (state.transfers||[]).forEach(t=>{if(!inPeriod(t.date,fromD,toD))return;(t.lines||[]).forEach(l=>{if(l.itemId!==item.id)return;if(!warehouseId||t.toWarehouseId===warehouseId)inTransfers+=Number(l.qty||0);if(!warehouseId||t.fromWarehouseId===warehouseId)outTransfers+=Number(l.qty||0);});});
         (state.adjustments||[]).forEach(a=>{if((!warehouseId||(a.warehouseId||'wh_main')===warehouseId)&&a.itemId===item.id&&inPeriod(a.date,fromD,toD)){if(Number(a.qty)>=0)inAdjust+=Number(a.qty);else outAdjust+=Math.abs(Number(a.qty));}});
-        result.push({...item,openQty,openValue,openColdValue,openPendingColdValue,coldStockValue,pendingColdValue,unitCost,stockValue,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
+        result.push({...item,openQty,openValue,openColdValue,openPendingColdValue,coldStockValue,pendingColdValue,unitCost,stockValue,usdValue,unknownUsdQty,usdUnitCost,closeQty,inCutting,inPurchase,outSales,outCutting,inTransfers,outTransfers,inAdjust,outAdjust,lowStock:closeQty<=Number(item.minStock||0)});
       });
       return result;
     }
