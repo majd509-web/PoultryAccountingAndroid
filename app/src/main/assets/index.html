@@ -1541,7 +1541,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const openInvVal = wh.reduce((s, i) => s + Number(i.openValue || 0), 0);
       const closeInvVal = wh.reduce((s, i) => s + i.stockValue, 0);
 
-      const cogs = openInvVal + periodPurchases + periodBatchRaw + periodColdAdded - closeInvVal;
+      const cogs = openInvVal + periodPurchases + periodBatchRaw + periodColdReleased - closeInvVal;
       const grossProfit = periodSales - cogs;
 
       let periodExpenses = periodBatchExp;
