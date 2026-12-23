@@ -20,7 +20,14 @@ function calculate(state) {
     warehouseList: () => state.warehouses,
     analyzeBatch,
     inPeriod,
-    findItem: id => state.items.find(item => item.id === id)
+    findItem: id => state.items.find(item => item.id === id),
+    historicalAmountToSyp: (amount, currency, rate) => currency === 'USD' ? (Number(rate) > 0 ? Number(amount || 0) * Number(rate) : null) : Number(amount || 0),
+    historicalConvert: (amount, fromCurrency, fromRate, toCurrency, toRate) => {
+      if ((fromCurrency || 'SYP') === (toCurrency || 'SYP')) return Number(amount || 0);
+      if (fromCurrency === 'USD' && Number(fromRate) > 0 && toCurrency !== 'USD') return Number(amount || 0) * Number(fromRate);
+      if (fromCurrency !== 'USD' && toCurrency === 'USD' && Number(toRate) > 0) return Number(amount || 0) / Number(toRate);
+      return null;
+    }
   };
   return vm.runInNewContext(source + '\ncalcWarehouse', context);
 }
