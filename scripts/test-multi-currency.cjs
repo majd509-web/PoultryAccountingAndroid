@@ -98,3 +98,5 @@ state.purchaseInvoices = [];
 result = report('2026-12-01', '2026-12-31');
 assert.ok(result.fxWarnings.some(w => w.kind === 'فاتورة مبيع' && w.id === 'legacy-usd'),
   'legacy USD invoice without historical FX must be flagged');
+assert.equal(result.accCredit.acc_rev_sales, 0,
+  'legacy USD invoice without FX must not be silently converted at 1:1');
