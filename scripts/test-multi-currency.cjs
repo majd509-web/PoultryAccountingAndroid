@@ -13,7 +13,10 @@ const accounts = [
   { id: 'acc_bank', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
   { id: 'acc_rev_sales', opening: 0, nature: 'دائن', category: 'الإيرادات' },
   { id: 'acc_inv_raw', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
-  { id: 'acc_cogs_live', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' }
+  { id: 'acc_cogs_live', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' },
+  { id: 'acc_exp_wages', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+  { id: 'acc_inv_cold', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_cogs_cold', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' }
 ];
 const state = {
   accounts, customers: [{ id: 'c1', opening: 0 }], suppliers: [{ id: 's1', opening: 0 }],
@@ -99,4 +102,28 @@ assert.ok(result.fxWarnings.some(w => w.kind === 'فاتورة مبيع' && w.id
 assert.equal(result.accCredit.acc_rev_sales, 0,
   'legacy USD invoice without FX must not be silently converted at 1:1');
 
-console.log('Passed multi-currency invoice/payment ledger tests, including missing legacy FX.');
+// Slaughter and cooling costs are paid in their cashbox currency, while
+// expense/inventory costing is kept in the SYP base currency.
+state.salesInvoices = [];
+state.batches = [{
+  id: 'batch-usd-expense', batchNo: 'B-USD', date: '2026-12-05',
+  sourceType: 'regular', directExpenses: 100, directExpenseCurrency: 'USD',
+  directExpenseExchangeRate: 15000, directExpensesSyp: 1500000,
+  expensePayAccountId: 'acc_cash_usd'
+}];
+state.coldExpenses = [{
+  id: 'cold-usd', date: '2026-12-05', amount: 10, currency: 'USD',
+  exchangeRate: 15000, amountSyp: 150000, payAccountId: 'acc_cash_usd'
+}];
+result = report('2026-12-01', '2026-12-31');
+assert.equal(result.accBal.acc_cash_usd, 75,
+  'USD cashbox must be reduced by slaughter and cooling amounts exactly once');
+assert.equal(result.accDebit.acc_exp_wages, 1500000,
+  'slaughter expense must be posted once in SYP base currency');
+assert.equal(result.accDebit.acc_inv_cold, 150000,
+  'cooling asset movement must be posted in SYP base currency');
+assert.equal(result.periodExpenses, 1500000,
+  'slaughter wages must not be double-counted in net expenses');
+
+
+console.log('Passed multi-currency invoice/payment ledger, legacy FX, slaughter and cooling expense tests.');
