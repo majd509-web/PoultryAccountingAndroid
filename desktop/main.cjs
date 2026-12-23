@@ -9,6 +9,22 @@ const { parseLocalInstaller, buildDeferredInstallerScript, isValidBackupPayload 
 const { validatePatchManifest, buildPatchApplyScript, MAX_PATCH_BYTES } = require('./patch-utils.cjs');
 const zlib = require('zlib');
 
+function gunzipLimited(buffer, limitBytes) {
+  return new Promise((resolve, reject) => {
+    const gunzip = zlib.createGunzip();
+    const chunks = [];
+    let total = 0;
+    gunzip.on('data', chunk => {
+      total += chunk.length;
+      if (total > limitBytes) gunzip.destroy(new Error('ملف التحديث بعد فك الضغط أكبر من الحد المسموح.'));
+      else chunks.push(chunk);
+    });
+    gunzip.once('error', reject);
+    gunzip.once('end', () => resolve(Buffer.concat(chunks, total)));
+    gunzip.end(buffer);
+  });
+});
+
 const LICENSE_URL = 'https://fragrant-salad-d012.majd-509.workers.dev';
 const PUBLIC_KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5OBrmmEVxH+q9Vntxu8DgWt+tF1CzFBTuo+3DeF3+gfLj/W+WLRsywg+XjYKV22rnVPBQ/uhNUFQKrMuZnB7VNbbrPTt32evA3RRNwYlSA2YXQn0IvIc6xT9sf9AovvOy9o/YvKNM+KRoYKmh0Km/cTW61ZxQNennila+0l54mbjPmVALeJMtHfOG05iEjS/NeysnfZiupGDSNosDXGfUIyWmvTLlJQj7wPuf4dVqqbTBTOm3S3xOet8H0XPYVOIFP7j07bsznXrr+Ryo991rTIp1sZxBkvN3Rjk3+z9j8LSsyqIVvSi1/g+CYU+GXuX2361XKwZxlwqMjK42UZruQIDAQAB';
 const DEVICE_FILE = 'device.json';
@@ -195,7 +211,7 @@ ipcMain.handle('update:install-patch', async (_event, backupText) => {
     if (!stat.isFile() || stat.size < 20 || stat.size > MAX_PATCH_BYTES) {
       return { ok: false, error: 'حجم ملف التحديث غير صالح.' };
     }
-    const raw = zlib.gunzipSync(fs.readFileSync(patchPath), { maxOutputLength: 30 * 1024 * 1024 });
+    const raw = await gunzipLimited(fs.readFileSync(patchPath), 30 * 1024 * 1024);
     const manifest = JSON.parse(raw.toString('utf8'));
     const validation = validatePatchManifest(manifest, process.arch, app.getVersion());
     if (!validation.ok) return validation;
