@@ -55,7 +55,7 @@ const context = {
   findItem: () => null,
   findCustomer: id => state.customers.find(c => c.id === id),
   findSupplier: id => state.suppliers.find(s => s.id === id),
-  analyzeBatch: () => ({ liveCost: 0 }),
+  analyzeBatch: b => ({ liveCost: Number(b.testLiveCost||0) }),
   calcWarehouse: () => [],
   inPeriod: (date, from, to) => (!from || date >= from) && (!to || date <= to),
   amountToSyp
@@ -155,5 +155,12 @@ assert.equal(result.accBal.acc_cash_usd, 70,
 assert.equal(result.accDebit.acc_exp_wages, 225000,
   'historical slaughter expenses must not enter the selected period expense movement');
 
+
+state.salesInvoices=[];state.purchaseInvoices=[];state.coldExpenses=[];state.batches=[{id:'legacy-live',date:'2026-12-06',sourceType:'legacy_live',testLiveCost:50,buyCurrency:'USD',buyExchangeRate:15000}];
+result=report('2026-12-01','2026-12-31');
+assert.equal(result.accBal.acc_cogs_live,750000,'legacy live-batch COGS must convert USD to base SYP at the saved purchase rate');
+state.batches=[{id:'internal-conversion',date:'2026-12-07',sourceType:'flexible_conversion',testLiveCost:50,buyCurrency:'USD',buyExchangeRate:15000}];
+result=report('2026-12-01','2026-12-31');
+assert.equal(result.accBal.acc_cogs_live,0,'internal stock conversion must not be double-counted as COGS');
 
 console.log('Passed multi-currency invoice/payment ledger, legacy FX, slaughter and cooling expense tests.');
