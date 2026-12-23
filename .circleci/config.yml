@@ -29,6 +29,9 @@ jobs:
           name: Run warehouse cooling-cost regression tests
           command: node scripts/test-cold-costing.cjs
       - run:
+          name: Run offline updater validation tests
+          command: node scripts/test-local-updater.cjs
+      - run:
           name: Install dependencies
           command: npm install
       - run:
