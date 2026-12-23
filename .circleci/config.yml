@@ -1,3 +1,4 @@
+# Build the feature branch containing cold-storage accounting and PDF/Excel exports.
 version: 2.1
 
 orbs:
@@ -11,21 +12,46 @@ jobs:
     steps:
       - checkout
       - run:
+          name: Get feature branch source
+          command: |
+            git fetch origin fix/cold-storage-costing-and-updater
+            git checkout fix/cold-storage-costing-and-updater
+            git rev-parse --short HEAD
+      - run:
           name: Check Node and npm
           command: |
             node --version
             npm --version
       - run:
+          name: Validate embedded JavaScript syntax
+          command: node scripts/validate-inline-js.cjs
+      - run:
+          name: Run warehouse cooling-cost regression tests
+          command: node scripts/test-cold-costing.cjs
+      - run:
           name: Install dependencies
           command: npm install
       - run:
-          name: Build Windows installer
+          name: Build Windows 32-bit and 64-bit installers
           command: npm run dist:win
+      - run:
+          name: Verify both installers
+          command: |
+            if (!(Test-Path "release")) { throw "Build did not create the release folder." }
+            Get-ChildItem -Path "release" -Recurse | Format-Table FullName, Length
+            $installer32 = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.0-ia32.exe" -Recurse | Select-Object -First 1
+            $installer64 = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.0-x64.exe" -Recurse | Select-Object -First 1
+            if ($null -eq $installer32) { throw "32-bit installer was not produced." }
+            if ($null -eq $installer64) { throw "64-bit installer was not produced." }
+            Write-Host "EXE32_READY=$($installer32.FullName)"
+            Write-Host "EXE32_SIZE_BYTES=$($installer32.Length)"
+            Write-Host "EXE64_READY=$($installer64.FullName)"
+            Write-Host "EXE64_SIZE_BYTES=$($installer64.Length)"
       - store_artifacts:
           path: release
-          destination: windows-installer
+          destination: windows-installers
 
 workflows:
   build-windows:
     jobs:
-      - build-windows-installer
+      - build-windows-installer:
