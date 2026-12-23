@@ -71,4 +71,19 @@ function row(state, warehouseId) {
   assert.equal(from.coldStockValue, 50);
   assert.equal(to.coldStockValue, 50);
 }
-console.log('Passed 4 warehouse cooling-cost regression tests.');
+// The pool is shared across different SKUs in the same warehouse.
+{
+  const s = makeState();
+  s.items.push({ id: 'B', openingQty: 0, openingCost: 0, wholesale: 20, minStock: 0 });
+  s.purchaseInvoices = [
+    { date: '2026-01-01', warehouseId: 'wh1', lines: [{ itemId: 'A', qty: 100, price: 10, warehouseId: 'wh1' }] },
+    { date: '2026-01-03', warehouseId: 'wh1', lines: [{ itemId: 'B', qty: 100, price: 20, warehouseId: 'wh1' }] }
+  ];
+  s.coldExpenses = [{ date: '2026-01-02', warehouseId: 'wh1', amount: 100 }];
+  const rows = calculate(s)('', '', 'wh1');
+  const a = rows.find(item => item.id === 'A');
+  const b = rows.find(item => item.id === 'B');
+  assert.equal(a.coldStockValue, 50);
+  assert.equal(b.coldStockValue, 50);
+}
+console.log('Passed 5 warehouse cooling-cost regression tests.');
