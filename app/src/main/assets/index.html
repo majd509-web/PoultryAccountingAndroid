@@ -1258,11 +1258,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       return state.vouchers.some(v=>v.partyId===id&&(v.type===(kind==='customer'?'سند قبض من زبون':'سند دفع لمورد'))&&Number(v.amount||0)>0&&normalizeCurrency(v.currency||'SYP')==='USD'&&!(Number(v.exchangeRate)>0));
     }
     function displayCurrencyControls(currency,handler){
-      const code=normalizeCurrency(currency),rate=Number(state.settings.displayExchangeRate||0);
+      const code=normalizeCurrency(currency);
       return '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:6px">'+
         '<button type="button" class="btn btn-xs '+(code==='SYP'?'btn-emerald':'btn-ghost')+'" onclick="'+handler+'(\'SYP\')">ل.س</button>'+
         '<button type="button" class="btn btn-xs '+(code==='USD'?'btn-emerald':'btn-ghost')+'" onclick="'+handler+'(\'USD\')">$</button>'+
-        (code==='USD'?'<label style="font-size:11px;color:#64748b">سعر العرض: <input aria-label="سعر الليرة مقابل الدولار" type="number" min="0.000001" step="any" value="'+(rate>0?rate:'')+'" placeholder="ل.س لكل $" onchange="setDisplayExchangeRate(this.value)" style="width:105px;padding:4px;border:1px solid #cbd5e1;border-radius:6px"></label>':'')+
       '</div>';
     }
 
