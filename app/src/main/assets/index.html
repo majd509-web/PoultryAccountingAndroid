@@ -2191,26 +2191,13 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       else exportPrintablePdf(title,headers,rows,summary,meta);
     }
 
-    function exportAccountStatement(format) {
-      const finalBal = lines.reduce((acc,x)=>acc+x.delta,openingBal);
-      let bal=openingBal;
-      const rows=[['—','—','رصيد افتتاحي','—','—','—','—','—',bal]];
-      lines.forEach(l=>{bal+=l.delta;rows.push([l.date,l.docNo,l.kind,l.itemName,l.qty?fmtDec(l.qty,1)+' '+l.unit:'—',l.price?fmtNum(l.price):'—',l.total?fmtNum(l.total):'—',l.paid?fmtNum(l.paid):'—',fmtNum(bal)]);});
-      const headers=['التاريخ','رقم المستند','نوع الحركة','الصنف / البيان','الكمية','السعر','الإجمالي','المدفوع','الرصيد التراكمي'];
-      const summary=[['','','إجمالي الفترة','','','',fmtNum(sumTotal),fmtNum(sumPaid),fmtNum(finalBal)]];
-      const title='كشف حساب '+targetLabel;
-      const meta='الفترة: من '+(dateFrom||'البداية')+' إلى '+(dateTo||'اليوم')+' | رصيد أول الفترة: '+fmtNum(openingBal)+' | الرصيد النهائي: '+fmtNum(finalBal)+' '+(state.settings.currency||'');
-      if(format==='excel') exportHtmlExcel('كشف_حساب_'+targetLabel+'.xls',title,headers,rows,summary);
-      else exportPrintablePdf(title,headers,rows,summary,meta);
-    }
-
     function exportWarehouseInventory(format) {
       const wh=warehouseList().find(w=>w.id===activeWarehouseId);
       const rows=calcWarehouse(dateFrom,dateTo,activeWarehouseId);
-      const total=rows.reduce((n,w)=>n+Number(w.stockValue||0),0);
-      const headers=['رمز الصنف','الصنف','الوحدة','رصيد أول الفترة','وارد تفكيك','وارد شراء','وارد مناقلة','زيادة جرد','مبيع / صادر تقطيع','نقص جرد','صادر مناقلة','الرصيد الحالي','تكلفة الوحدة','قيمة المخزون'];
-      const data=rows.map(w=>[w.code,w.name,w.unit,fmtDec(w.openQty,1),fmtDec(w.inCutting,1),fmtDec(w.inPurchase,1),fmtDec(w.inTransfers,1),fmtDec(w.inAdjust,1),fmtDec(w.outSales+w.outCutting,1),fmtDec(w.outAdjust,1),fmtDec(w.outTransfers,1),fmtDec(w.closeQty,1),fmtNum(w.unitCost),fmtNum(w.stockValue)]);
-      const summary=[['','','','','','','','','','','','إجمالي قيمة المخزون','',fmtNum(total)+' '+(state.settings.currency||'')]];
+      const total=rows.reduce((n,w)=>n+Number(w.stockValue||0)+Number(w.coldStockValue||0),0);
+      const headers=['رمز الصنف','الصنف','الوحدة','رصيد أول الفترة','وارد تفكيك','وارد شراء','وارد مناقلة','زيادة جرد','مبيع / صادر تقطيع','نقص جرد','صادر مناقلة','الرصيد الحالي','تكلفة الوحدة الأساسية','قيمة التبريد بالمخزون','قيمة المخزون الإجمالية'];
+      const data=rows.map(w=>[w.code,w.name,w.unit,fmtDec(w.openQty,1),fmtDec(w.inCutting,1),fmtDec(w.inPurchase,1),fmtDec(w.inTransfers,1),fmtDec(w.inAdjust,1),fmtDec(w.outSales+w.outCutting,1),fmtDec(w.outAdjust,1),fmtDec(w.outTransfers,1),fmtDec(w.closeQty,1),fmtNum(w.unitCost),fmtNum(w.coldStockValue),fmtNum(Number(w.stockValue||0)+Number(w.coldStockValue||0))]);
+      const summary=[['','','','','','','','','','','','إجمالي قيمة المخزون','','',fmtNum(total)+' '+(state.settings.currency||'')]];
       const title='جرد مخزون — '+(wh?.name||'المستودع');
       const meta='المستودع: '+(wh?.name||'—')+' | الفترة: من '+(dateFrom||'البداية')+' إلى '+(dateTo||'اليوم');
       if(format==='excel') exportHtmlExcel('جرد_'+(wh?.name||'المستودع')+'.xls',title,headers,data,summary);
@@ -2750,6 +2737,25 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       let running = openingBal;
       const sumTotal = lines.reduce((s, x) => s + x.total, 0);
       const sumPaid = lines.reduce((s, x) => s + x.paid, 0);
+
+      // Bind export to this rendered statement's actual selected party, period and ledger rows.
+      window.exportAccountStatement = function(format) {
+        const finalBal = lines.reduce((acc,x)=>acc+x.delta,openingBal);
+        let bal=openingBal;
+        const rows=[['—','—','رصيد افتتاحي','—','—','—','—','—',fmtNum(bal)]];
+        lines.forEach(l=>{
+          bal+=l.delta;
+          const paymentRow=/دفعة|سند قبض|سند دفع/.test(l.kind);
+          rows.push([l.date,l.docNo,l.kind,l.itemName,l.qty?fmtDec(l.qty,1)+' '+l.unit:'—',l.price?fmtNum(l.price):'—',l.total?fmtNum(l.total):'—',paymentRow&&l.paid?fmtNum(l.paid):'—',fmtNum(bal)]);
+        });
+        const headers=['التاريخ','رقم المستند','نوع الحركة','الصنف / البيان','الكمية','السعر','الإجمالي','المدفوع','الرصيد التراكمي'];
+        const summary=[['','','إجمالي قيمة الحركات','','','',fmtNum(sumTotal),'',fmtNum(finalBal)]];
+        const title='كشف حساب '+targetLabel;
+        const meta='النوع: '+stmtKind+' | الفترة: من '+(dateFrom||'البداية')+' إلى '+(dateTo||'اليوم')+' | رصيد أول الفترة: '+fmtNum(openingBal)+' | الرصيد النهائي: '+fmtNum(finalBal)+' '+(state.settings.currency||'');
+        const safeName=String(targetLabel).replace(/[\\/:*?"<>|]/g,'_');
+        if(format==='excel') exportHtmlExcel('كشف_حساب_'+safeName+'.xls',title,headers,rows,summary);
+        else exportPrintablePdf(title,headers,rows,summary,meta);
+      };
 
       const journalRows = buildJournal(dateFrom, dateTo);
 
