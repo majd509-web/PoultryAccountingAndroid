@@ -229,7 +229,7 @@ ipcMain.handle('update:install-patch', async (_event, backupText) => {
       '$targetRoot = ' + quote(app.getAppPath()),
       '$payloadRoot = ' + quote(payloadRoot),
       '$backupRoot = ' + quote(backupRoot),
-      '$arguments = ''-NoProfile -ExecutionPolicy Bypass -File "'' + $applyScript + ''" -TargetRoot "'' + $targetRoot + ''" -PayloadRoot "'' + $payloadRoot + ''" -BackupRoot "'' + $backupRoot + ''"''',
+      `$arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $applyScript + '" -TargetRoot "' + $targetRoot + '" -PayloadRoot "' + $payloadRoot + '" -BackupRoot "' + $backupRoot + '"`,
       'Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments -Wait'
     ].join(String.fromCharCode(10));
     fs.writeFileSync(launcherScript, launcher, { encoding: 'utf8', flag: 'wx' });
