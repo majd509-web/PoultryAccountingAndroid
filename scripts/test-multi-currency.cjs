@@ -40,6 +40,7 @@ const historicalAmountFromSyp = (amountSyp, currency, rate) => {
   return Number(rate) > 0 ? n / Number(rate) : null;
 };
 const historicalConvert = (amount, fromCurrency, fromRate, toCurrency, toRate) => {
+  if (normalizeCurrency(fromCurrency) === normalizeCurrency(toCurrency)) return Number(amount || 0);
   const base = historicalAmountToSyp(amount, fromCurrency, fromRate);
   return base === null ? null : historicalAmountFromSyp(base, toCurrency, toRate);
 };
