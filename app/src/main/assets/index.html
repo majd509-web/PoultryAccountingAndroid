@@ -1438,7 +1438,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const totalQty=(t.lines||[]).reduce((n,x)=>n+Number(x.qty||0),0);
         push(t.date,'transfer',{itemId:l.itemId,from:t.fromWarehouseId||'wh_main',to:t.toWarehouseId||'wh_main',qty:Number(l.qty),coldCost:Number(t.coldStorageCost||0)*(totalQty>0?Number(l.qty||0)/totalQty:0)});
       }));
-      (state.coldExpenses||[]).forEach(e=>{if(Number(e.amount||0)>0)push(e.date,'coldExpense',{wh:e.warehouseId||'wh_main',amount:Number(e.amount||0)},2.5);});
+      (state.coldExpenses||[]).forEach(e=>{if(Number(e.amount||0)>0)push(e.date,'coldExpense',{wh:e.warehouseId||'wh_main',amount:Number(e.amountSyp ?? historicalAmountToSyp(Number(e.amount||0),e.currency||'SYP',e.exchangeRate||0) ?? 0)},2.5);});
       events.sort((a,b)=>a.date.localeCompare(b.date)||a.priority-b.priority||a.seq-b.seq);
       const balances={},pendingCold={};
       const ensure=(wh,itemId)=>{
@@ -1671,9 +1671,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       });
 
       (state.coldExpenses||[]).forEach(e=>{
-        const amount=Number(e.amount||0);
+        const amount=Number(e.amount||0),amountSyp=Number(e.amountSyp ?? historicalAmountToSyp(amount,e.currency||'SYP',e.exchangeRate||0) ?? 0);
         applyAcc(e.payAccountId||'acc_cash',-amount,e.date);
-        applyAcc('acc_inv_cold',amount,e.date);
+        applyAcc('acc_inv_cold',amountSyp,e.date);
       });
 
       const cashBal = accBal['acc_cash'] || 0;
@@ -1685,7 +1685,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const wh = calcWarehouse(fromD, toD);
       const openColdValue=wh.reduce((n,i)=>n+Number(i.openColdValue||0),0)+(wh[0]?.openPendingColdValue||0);
       const closeColdValue=wh.reduce((n,i)=>n+Number(i.coldStockValue||0),0)+(wh[0]?.pendingColdValue||0);
-      const periodColdAdded=(state.transfers||[]).filter(t=>inPeriod(t.date,fromD,toD)).reduce((n,t)=>n+Number(t.coldStorageCost||0),0)+(state.coldExpenses||[]).filter(e=>inPeriod(e.date,fromD,toD)).reduce((n,e)=>n+Number(e.amount||0),0);
+      const periodColdAdded=(state.transfers||[]).filter(t=>inPeriod(t.date,fromD,toD)).reduce((n,t)=>n+Number(t.coldStorageCost||0),0)+(state.coldExpenses||[]).filter(e=>inPeriod(e.date,fromD,toD)).reduce((n,e)=>n+Number(e.amountSyp ?? historicalAmountToSyp(Number(e.amount||0),e.currency||'SYP',e.exchangeRate||0) ?? 0),0);
       const periodColdReleased=Math.max(0,openColdValue+periodColdAdded-closeColdValue);
       if(findAccount('acc_inv_cold'))accBal.acc_inv_cold=closeColdValue;
       if(findAccount('acc_inv_cold'))accCredit.acc_inv_cold=(accCredit.acc_inv_cold||0)+periodColdReleased;
@@ -2608,8 +2608,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         <div class="form-2col">
           <div class="field"><label>التاريخ</label><input id="f-cold-date" type="date" value="${isoDate(0)}"/></div>
           <div class="field"><label>المستودع المستفيد</label><select id="f-cold-wh">${whs.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('')}</select></div>
-          <div class="field"><label>قيمة مصروف التبريد</label><input id="f-cold-amount" type="number" min="0.01" step="0.01" value="0"/></div>
-          <div class="field"><label>الدفع من</label><select id="f-cold-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>مبلغ مصروف التبريد</label><input id="f-cold-amount" type="number" min="0.01" step="any" value="0"/></div>
+          <div class="field"><label>عملة المصروف</label><select id="f-cold-currency" onchange="syncCurrencyCashbox('f-cold-currency','f-cold-rate','f-cold-pay')"><option value="SYP">الليرة السورية</option><option value="USD">الدولار الأمريكي</option></select></div>
+          <div class="field"><label>سعر الصرف (ليرة لكل دولار)</label><input id="f-cold-rate" type="number" min="0.000001" step="any" placeholder="السعر الفعلي"/></div>
+          <div class="field"><label>الدفع من صندوق بنفس العملة</label><select id="f-cold-pay">${cashAccountOptions('SYP','acc_cash')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-cold-notes" placeholder="مصروف تبريد المستودع"/></div>
         </div>
         <div style="margin-top:10px;padding:10px;background:#eff6ff;border-right:3px solid #0ea5e9;border-radius:8px;color:#0f172a">يُخصم المبلغ من الصندوق مرة واحدة، وتُحمّل تكلفته على مخزون هذا المستودع فقط. إذا كان المستودع فارغاً تبقى التكلفة معلّقة حتى دخول البضاعة.</div>`,
@@ -2620,10 +2622,16 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const warehouseId=document.getElementById('f-cold-wh').value;
       if(!(amount>0))return showToast('أدخل قيمة تبريد صحيحة',true);
       if(!warehouseList().some(w=>w.id===warehouseId))return showToast('اختر مستودعاً صحيحاً',true);
+      const expenseTx=readTransactionCurrency('f-cold-currency','f-cold-rate');
+      if(!expenseTx)return;
+      const payAccountId=document.getElementById('f-cold-pay').value;
+      if(!payAccountId||normalizeCurrency(findAccount(payAccountId)?.currency)!==expenseTx.currency)return showToast('اختر صندوقاً مطابقاً لعملة المصروف',true);
+      const amountSyp=historicalAmountToSyp(amount,expenseTx.currency,expenseTx.exchangeRate);
+      if(amountSyp===null)return showToast('تعذر تحويل مصروف التبريد إلى عملة الأساس',true);
       state.coldExpenses=state.coldExpenses||[];
       if(!state.accounts.some(a=>a.id==='acc_inv_cold'))state.accounts.push({id:'acc_inv_cold',code:'104',name:'تكلفة تبريد مخزون المستودعات',category:'الأصول المتداولة',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
       if(!state.accounts.some(a=>a.id==='acc_cogs_cold'))state.accounts.push({id:'acc_cogs_cold',code:'502',name:'تكلفة التبريد المحملة على المبيعات',category:'تكلفة المبيعات',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
-      state.coldExpenses.push({id:'cold_'+Date.now(),date:document.getElementById('f-cold-date').value||isoDate(0),warehouseId,amount,payAccountId:document.getElementById('f-cold-pay').value||'acc_cash',notes:document.getElementById('f-cold-notes').value.trim()});
+      state.coldExpenses.push({id:'cold_'+Date.now(),date:document.getElementById('f-cold-date').value||isoDate(0),warehouseId,amount,amountSyp,currency:expenseTx.currency,exchangeRate:expenseTx.exchangeRate,payAccountId,notes:document.getElementById('f-cold-notes').value.trim()});
       persistState();closeModal();renderApp();showToast('تم تسجيل مصروف التبريد وتحميله على المستودع المحدد');
     }
     function openTransferModal(){
