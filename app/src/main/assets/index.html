@@ -3653,7 +3653,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if (msg && message) msg.textContent = message;
     }
 
-    function activateAppLicense() {
+    async function activateAppLicense() {
       const input = document.getElementById('license-code');
       const btn = document.getElementById('license-activate-btn');
       const msg = document.getElementById('license-message');
@@ -3667,7 +3667,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       msg.style.color = '#475569';
       msg.textContent = 'يتم الاتصال بخادم التراخيص...';
       try {
-        const result = JSON.parse(AndroidBridge.activateLicense(code));
+        const rawResult = await Promise.resolve(AndroidBridge.activateLicense(code));
+        const result = typeof rawResult === 'string' ? JSON.parse(rawResult) : rawResult;
         if (result.ok) {
           document.getElementById('license-gate').style.display = 'none';
           msg.textContent = '';
@@ -3685,13 +3686,14 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       }
     }
 
-    function bootLicenseGate() {
+    async function bootLicenseGate() {
       try {
         if (!window.AndroidBridge || !AndroidBridge.getLicenseState) {
           showLicenseGate('تعذر التحقق من ترخيص الجهاز. افتح التطبيق الرسمي.');
           return;
         }
-        const state = JSON.parse(AndroidBridge.getLicenseState());
+        const rawState = await Promise.resolve(AndroidBridge.getLicenseState());
+        const state = typeof rawState === 'string' ? JSON.parse(rawState) : rawState;
         if (state.licensed) {
           renderApp();
         } else {
