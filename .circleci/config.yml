@@ -25,6 +25,9 @@ jobs:
           name: Test offline local updater validation
           command: node scripts/test-local-updater.cjs
       - run:
+          name: Test offline patch updater validation
+          command: node scripts/test-patch-updater.cjs
+      - run:
           name: Install dependencies
           command: npm install
       - run:
@@ -33,8 +36,8 @@ jobs:
       - run:
           name: Verify both installer files
           command: |
-            if (!(Test-Path "release/PoultryAccounting-Setup-1.0.1-ia32.exe")) { throw "Missing ia32 installer" }
-            if (!(Test-Path "release/PoultryAccounting-Setup-1.0.1-x64.exe")) { throw "Missing x64 installer" }
+            if (!(Test-Path "release/PoultryAccounting-Setup-1.0.2-ia32.exe")) { throw "Missing ia32 installer" }
+            if (!(Test-Path "release/PoultryAccounting-Setup-1.0.2-x64.exe")) { throw "Missing x64 installer" }
       - store_artifacts:
           path: release
           destination: windows-installer
