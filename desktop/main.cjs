@@ -165,11 +165,14 @@ ipcMain.handle('update:install-local', async (_event, backupText) => {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = path.join(backupDir, 'before-update-' + stamp + '.json');
     fs.writeFileSync(backupPath, JSON.stringify(backup, null, 2), { flag: 'wx' });
-    const child = spawn(installerPath, [], { detached: true, stdio: 'ignore', windowsHide: false });
-    child.once('error', () => {});
-    child.once('spawn', () => {
-      child.unref();
-      setTimeout(() => app.quit(), 700);
+    await new Promise((resolve, reject) => {
+      const child = spawn(installerPath, [], { detached: true, stdio: 'ignore', windowsHide: false });
+      child.once('error', reject);
+      child.once('spawn', () => {
+        child.unref();
+        setTimeout(() => app.quit(), 700);
+        resolve();
+      });
     });
     return { ok: true, version: match[1], arch: targetArch, backupSaved: true };
   } catch (error) {
