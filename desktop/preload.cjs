@@ -1,6 +1,14 @@
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('PoultryDesktop', Object.freeze({
-  platform: 'windows',
-  appVersion: process.env.npm_package_version || '1.0.0'
+contextBridge.exposeInMainWorld('AndroidBridge', Object.freeze({
+  getLicenseState: () => ipcRenderer.invoke('license:state').then(x => JSON.stringify(x)),
+  activateLicense: code => ipcRenderer.invoke('license:activate', String(code || '')).then(x => JSON.stringify(x)),
+  saveBackup: (filename, contents) => ipcRenderer.invoke('backup:save', filename, contents),
+  openBackupPicker: async () => {
+    const result = await ipcRenderer.invoke('backup:open');
+    if (!result.canceled && typeof window.onDesktopBackupSelected === 'function') {
+      window.onDesktopBackupSelected(result.contents);
+    }
+    return result;
+  }
 }));
