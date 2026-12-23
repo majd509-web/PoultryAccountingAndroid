@@ -1166,7 +1166,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     // ترحيل فواتير شراء المواد المخزنية القديمة من حساب التكلفة إلى حساب المخزون.
     // حساب تكلفة المواد الخام يبقى مخصصاً لإثبات تكلفة المادة عند استهلاكها في التقطيع.
     (state.purchaseInvoices||[]).forEach(inv=>{
-      const hasStockLines=Array.isArray(inv.lines)&&inv.lines.some(line=>line.itemId&&state.items.some(item=>item.id===line.itemId));
+      const hasStockLines=Array.isArray(inv.lines)&&inv.lines.length>0&&inv.lines.every(line=>line.itemId&&state.items.some(item=>item.id===line.itemId));
       if(hasStockLines&&inv.targetAccountId==='acc_cogs_live') inv.targetAccountId='acc_inv_raw';
     });
     let activeTab = 'dashboard';
