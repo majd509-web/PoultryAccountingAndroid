@@ -87,8 +87,6 @@ assert.equal(result.accBal.acc_cash, 700000);
 assert.equal(result.supMap.s1.closeBal, 1200000);
 assert.equal(result.accDebit.acc_inv_raw, 1500000);
 
-console.log('Passed multi-currency invoice/payment ledger tests.');
-
 state.salesInvoices = [{
   id: 'legacy-usd', date: '2026-12-04', customerId: 'c1', paymentType: 'آجل (ذمم)',
   currency: 'USD', paidAmount: 0, paidCurrency: 'USD',
@@ -100,3 +98,5 @@ assert.ok(result.fxWarnings.some(w => w.kind === 'فاتورة مبيع' && w.id
   'legacy USD invoice without historical FX must be flagged');
 assert.equal(result.accCredit.acc_rev_sales, 0,
   'legacy USD invoice without FX must not be silently converted at 1:1');
+
+console.log('Passed multi-currency invoice/payment ledger tests, including missing legacy FX.');
