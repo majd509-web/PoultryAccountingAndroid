@@ -1623,6 +1623,11 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         }
       });
 
+      (state.currencyTransfers||[]).forEach(t=>{
+        applyAcc(t.fromAccountId,-Number(t.sourceAmount||0),t.date);
+        applyAcc(t.toAccountId,Number(t.targetAmount||0),t.date);
+      });
+
       (state.coldExpenses||[]).forEach(e=>{
         const amount=Number(e.amount||0);
         applyAcc(e.payAccountId||'acc_cash',-amount,e.date);
@@ -2473,6 +2478,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
               </tbody>
             </table>
           </div>
+          <div class="panel-head" style="margin-top:16px"><div class="panel-title">سجل التحويلات والتصريف بين الصناديق</div></div>
+          <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>من الصندوق</th><th>إلى الصندوق</th><th>المبلغ الخارج</th><th>المبلغ الداخل</th><th>سعر الصرف</th><th>البيان</th></tr></thead><tbody>
+          ${(state.currencyTransfers||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(findAccount(t.fromAccountId)?.name||'')}</td><td>${esc(findAccount(t.toAccountId)?.name||'')}</td><td class="num">${fmtNum(t.sourceAmount)} ${currencyLabel(t.fromCurrency)}</td><td class="num">${fmtNum(t.targetAmount)} ${currencyLabel(t.toCurrency)}</td><td class="num">${t.fromCurrency===t.toCurrency?'—':fmtNum(t.exchangeRate)}</td><td>${esc(t.notes||'')}</td></tr>`).join('')||'<tr><td colspan="7">لا توجد تحويلات مسجلة.</td></tr>'}
+          </tbody></table></div>
         </div>
       `;
     }
