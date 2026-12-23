@@ -1243,6 +1243,19 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     function setPartyDisplayCurrency(code){partyDisplayCurrency=normalizeCurrency(code);renderApp();}
     function setDisplayExchangeRate(value){const rate=Number(value);if(!Number.isFinite(rate)||rate<=0)return showToast('أدخل سعر صرف صحيحاً: ليرة سورية لكل دولار',true);state.settings.displayExchangeRate=rate;persistState();renderApp();}
     function displayAmountFromBaseSyp(value,currency){const code=normalizeCurrency(currency),amount=Number(value||0);if(code==='SYP')return amount;const rate=Number(state.settings.displayExchangeRate||0);return rate>0?amount/rate:null;}
+    function partyHasMissingFx(kind,id){
+      const opening=kind==='customer'?findCustomer(id):findSupplier(id);
+      if(Number(opening?.opening||0)>0&&normalizeCurrency(opening?.openingCurrency||'SYP')==='USD'&&!(Number(opening?.openingExchangeRate)>0))return true;
+      const invoices=kind==='customer'?state.salesInvoices.filter(x=>x.customerId===id):state.purchaseInvoices.filter(x=>x.supplierId===id);
+      if(invoices.some(x=>{
+        const total=(x.lines||[]).reduce((n,l)=>n+Number(l.qty||0)*Number(l.price||0),0);
+        const paid=x.paidAmount!==undefined&&x.paidAmount!==null?Number(x.paidAmount||0):(x.paymentType==='نقدي'?total:0);
+        const pc=normalizeCurrency(x.paidCurrency||x.currency||'SYP');
+        const pr=Number(x.paidExchangeRate||((pc===normalizeCurrency(x.currency||'SYP'))?x.exchangeRate:0));
+        return (total>0&&normalizeCurrency(x.currency||'SYP')==='USD'&&!(Number(x.exchangeRate)>0))||(paid>0&&pc==='USD'&&!(pr>0));
+      }))return true;
+      return state.vouchers.some(v=>v.partyId===id&&(v.type===(kind==='customer'?'سند قبض من زبون':'سند دفع لمورد'))&&Number(v.amount||0)>0&&normalizeCurrency(v.currency||'SYP')==='USD'&&!(Number(v.exchangeRate)>0));
+    }
     function displayCurrencyControls(currency,handler){
       const code=normalizeCurrency(currency),rate=Number(state.settings.displayExchangeRate||0);
       return '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:6px">'+
@@ -1916,9 +1929,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         </div>
         <div class="kpi-card violet">
           <div class="kpi-title">❄️ قيمة المخزون الأساسية</div>
-          <div class="kpi-value num">${(()=>{const code=normalizeCurrency(state.settings.stockDisplayCurrency||'SYP'),value=displayAmountFromBaseSyp(rep.closeInvVal,code);return value===null?'—':fmtNum(value)})()} <small style="font-size:0.72rem">${currencyLabel(state.settings.stockDisplayCurrency||'SYP')}</small></div>
+          <div class="kpi-value num">${(()=>{const code=normalizeCurrency(state.settings.stockDisplayCurrency||'SYP'),value=displayAmountFromBaseSyp(rep.closeInvVal,code);return value===null||rep.fxWarnings.some(w=>w.kind==='فاتورة شراء')?'—':fmtNum(value)})()} <small style="font-size:0.72rem">${currencyLabel(state.settings.stockDisplayCurrency||'SYP')}</small></div>
           ${displayCurrencyControls(state.settings.stockDisplayCurrency||'SYP','setStockDisplayCurrency')}
-          <div class="kpi-note">${normalizeCurrency(state.settings.stockDisplayCurrency||'SYP')==='USD'?'التحويل بسعر العرض الذي تحدده يدوياً. ':''}${lowItems > 0 ? `⚠️ ${lowItems} أصناف تحت الحد الأدنى` : '✅ المخزون ضمن الحدود'}</div>
+          <div class="kpi-note">${rep.fxWarnings.some(w=>w.kind==='فاتورة شراء')?'⚠️ توجد فواتير شراء بالدولار بلا سعر تاريخي؛ قيمة المخزون غير متاحة حتى تصحيحها. ':normalizeCurrency(state.settings.stockDisplayCurrency||'SYP')==='USD'?'التحويل بسعر العرض الذي تحدده يدوياً. ':''}${lowItems > 0 ? `⚠️ ${lowItems} أصناف تحت الحد الأدنى` : '✅ المخزون ضمن الحدود'}</div>
         </div>
         <div class="kpi-card ${rep.netProfit >= 0 ? '' : 'rose'}">
           <div class="kpi-title">📈 صافي ربح الفترة</div>
@@ -2201,7 +2214,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <tr>
                         <td><strong>${esc(c.name)}</strong><div style="font-size:0.72rem;color:#64748b">${esc(c.phone || '')} • ${esc(c.address || '')}</div></td>
                         <td><span class="pill pill-sky">${esc(c.type)}</span></td>
-                        <td class="num ${bal > 0 ? 'neg' : 'pos'}">${displayAmountFromBaseSyp(bal,partyDisplayCurrency)===null?'—':fmtNum(displayAmountFromBaseSyp(bal,partyDisplayCurrency))} <small>${currencyLabel(partyDisplayCurrency)}</small></td>
+                        <td class="num ${bal > 0 ? 'neg' : 'pos'}">${partyHasMissingFx('customer',c.id)||displayAmountFromBaseSyp(bal,partyDisplayCurrency)===null?'—':fmtNum(displayAmountFromBaseSyp(bal,partyDisplayCurrency))} <small>${currencyLabel(partyDisplayCurrency)}</small></td>
                         <td style="white-space:nowrap;">
                           <button type="button" class="btn btn-ghost btn-xs" onclick="goStatement('customer','${c.id}')">كشف</button>
                           <button type="button" class="btn btn-ghost btn-xs" onclick="openCustomerModal('${c.id}')">تعديل</button>
@@ -2237,7 +2250,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <tr>
                         <td><strong>${esc(s.name)}</strong><div style="font-size:0.72rem;color:#64748b">${esc(s.phone || '')} • ${esc(s.address || '')}</div></td>
                         <td><span class="pill pill-amber">${esc(s.type)}</span></td>
-                        <td class="num ${bal > 0 ? 'warn' : 'pos'}">${displayAmountFromBaseSyp(bal,partyDisplayCurrency)===null?'—':fmtNum(displayAmountFromBaseSyp(bal,partyDisplayCurrency))} <small>${currencyLabel(partyDisplayCurrency)}</small></td>
+                        <td class="num ${bal > 0 ? 'warn' : 'pos'}">${partyHasMissingFx('supplier',s.id)||displayAmountFromBaseSyp(bal,partyDisplayCurrency)===null?'—':fmtNum(displayAmountFromBaseSyp(bal,partyDisplayCurrency))} <small>${currencyLabel(partyDisplayCurrency)}</small></td>
                         <td style="white-space:nowrap;">
                           <button type="button" class="btn btn-ghost btn-xs" onclick="goStatement('supplier','${s.id}')">كشف</button>
                           <button type="button" class="btn btn-ghost btn-xs" onclick="openSupplierModal('${s.id}')">تعديل</button>
