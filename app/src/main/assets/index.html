@@ -1430,7 +1430,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           });
         }
       });
-      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:(amountToSyp(Number(l.price||0),p.currency||'SYP',p.exchangeRate||1)??0)},1);}));
+      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:(historicalAmountToSyp(Number(l.price||0),p.currency||'SYP',p.exchangeRate||0)??0)},1);}));
       state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(v.date,'out',{itemId:l.itemId,wh:l.warehouseId||v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
       (state.adjustments||[]).forEach(a=>{if(a.itemId&&Number(a.qty||0)!==0)push(a.date,'adjust',{itemId:a.itemId,wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
       (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
