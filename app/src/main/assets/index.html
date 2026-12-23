@@ -985,7 +985,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           { id: 'acc_cash', code: '101', name: 'الصندوق النقدي (الكاش)', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
           { id: 'acc_bank', code: '102', name: 'البنك والحوالات', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0 },
           { id: 'acc_inv_raw', code: '103', name: 'مخزون البضاعة', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
-          { id: 'acc_inv_cold', code: '104', name: 'كلفة تبريد مخزون البراد', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
+          { id: 'acc_inv_cold', code: '104', name: 'تكلفة تبريد مخزون المستودعات', category: 'الأصول المتداولة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_cogs_cold', code: '502', name: 'تكلفة التبريد المحملة على المبيعات', category: 'تكلفة المبيعات', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_cap', code: '301', name: 'رأس المال', category: 'حقوق الملكية', costCenter: 'الإدارة والمحل', nature: 'دائن', opening: 0 },
           { id: 'acc_rev_sales', code: '401', name: 'إيرادات مبيعات الفروج والقطع', category: 'الإيرادات', costCenter: 'المبيعات والتوزيع', nature: 'دائن', opening: 0 },
@@ -1181,6 +1181,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     // ترحيل تسمية الحساب والصنف في البيانات القديمة دون حذف أي رصيد أو حركة.
     const inventoryAccount = state.accounts.find(a=>a.id==='acc_inv_raw');
     if(inventoryAccount) inventoryAccount.name='مخزون البضاعة';
+    const coldInventoryAccount = state.accounts.find(a=>a.id==='acc_inv_cold');
+    if(coldInventoryAccount) coldInventoryAccount.name='تكلفة تبريد مخزون المستودعات';
     const rawCostAccount = state.accounts.find(a=>a.id==='acc_cogs_live');
     if(rawCostAccount) rawCostAccount.name='تكلفة المواد الخام المستهلكة';
     const rawChickenItem = state.items.find(i=>i.id==='itm_live');
@@ -1742,7 +1744,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="kpi-note">الموردون المسجلون: ${state.suppliers.length}</div>
         </div>
         <div class="kpi-card violet">
-          <div class="kpi-title">❄️ قيمة مخزون البراد</div>
+          <div class="kpi-title">❄️ قيمة المخزون</div>
           <div class="kpi-value num">${fmtNum(rep.closeInvVal)} <small style="font-size:0.72rem">${esc(cur)}</small></div>
           <div class="kpi-note">${lowItems > 0 ? `⚠️ ${lowItems} أصناف تحت الحد الأدنى` : '✅ المخزون ضمن الحدود'}</div>
         </div>
