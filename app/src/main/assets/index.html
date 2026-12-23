@@ -1238,6 +1238,19 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     let stmtTargetId = '';
     let stmtCurrency = 'SYP';
     let stmtViewMode = 'detailed'; // summary | detailed
+    let partyDisplayCurrency = 'SYP';
+    function setStockDisplayCurrency(code){state.settings.stockDisplayCurrency=normalizeCurrency(code);persistState();renderApp();}
+    function setPartyDisplayCurrency(code){partyDisplayCurrency=normalizeCurrency(code);renderApp();}
+    function setDisplayExchangeRate(value){const rate=Number(value);if(!Number.isFinite(rate)||rate<=0)return showToast('أدخل سعر صرف صحيحاً: ليرة سورية لكل دولار',true);state.settings.displayExchangeRate=rate;persistState();renderApp();}
+    function displayAmountFromBaseSyp(value,currency){const code=normalizeCurrency(currency),amount=Number(value||0);if(code==='SYP')return amount;const rate=Number(state.settings.displayExchangeRate||0);return rate>0?amount/rate:null;}
+    function displayCurrencyControls(currency,handler){
+      const code=normalizeCurrency(currency),rate=Number(state.settings.displayExchangeRate||0);
+      return '<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:6px">'+
+        '<button type="button" class="btn btn-xs '+(code==='SYP'?'btn-emerald':'btn-ghost')+'" onclick="'+handler+'(\'SYP\')">ل.س</button>'+
+        '<button type="button" class="btn btn-xs '+(code==='USD'?'btn-emerald':'btn-ghost')+'" onclick="'+handler+'(\'USD\')">$</button>'+
+        (code==='USD'?'<label style="font-size:11px;color:#64748b">سعر العرض: <input aria-label="سعر الليرة مقابل الدولار" type="number" min="0.000001" step="any" value="'+(rate>0?rate:'')+'" placeholder="ل.س لكل $" onchange="setDisplayExchangeRate(this.value)" style="width:105px;padding:4px;border:1px solid #cbd5e1;border-radius:6px"></label>':'')+
+      '</div>';
+    }
 
     function persistState() {
       try {
