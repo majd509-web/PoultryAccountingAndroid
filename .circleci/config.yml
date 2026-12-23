@@ -39,8 +39,8 @@ jobs:
           command: |
             if (!(Test-Path "release")) { throw "Build did not create the release folder." }
             Get-ChildItem -Path "release" -Recurse | Format-Table FullName, Length
-            $installer32 = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.0-ia32.exe" -Recurse | Select-Object -First 1
-            $installer64 = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.0-x64.exe" -Recurse | Select-Object -First 1
+            $installer32 = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.1-ia32.exe" -Recurse | Select-Object -First 1
+            $installer64 = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.1-x64.exe" -Recurse | Select-Object -First 1
             if ($null -eq $installer32) { throw "32-bit installer was not produced." }
             if ($null -eq $installer64) { throw "64-bit installer was not produced." }
             Write-Host "EXE32_READY=$($installer32.FullName)"
