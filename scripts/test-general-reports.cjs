@@ -16,6 +16,7 @@ const state = {
     { id: 'expense', parentId: 'root', code: '602', name: 'مصاريف أخرى', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
     { id: 'child', parentId: 'expense', code: '6021', name: 'فرع فرعي', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
     { id: 'acc_inv_cold', parentId: 'root', code: '104', name: 'تبريد مخزني', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_cogs_live', parentId: 'root', code: '501', name: 'تكلفة المواد الحية', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' },
     { id: 'openingChild', parentId: 'root', code: '603', name: 'رصيد افتتاحي', opening: 30000, openingCurrency: 'SYP', openingExchangeRate: 15000, nature: 'مدين', category: 'المصاريف التشغيلية' },
     { id: 'unknownOpening', parentId: 'root', code: '604', name: 'افتتاحي بلا سعر', opening: 100, openingCurrency: 'SYP', openingExchangeRate: 0, nature: 'مدين', category: 'المصاريف التشغيلية' }
   ],
@@ -38,7 +39,11 @@ const state = {
     { id: 'expense1', vchNo: 'E1', type: 'سند مصروف / سلفة / أصل', partyId: 'child', accountId: 'cash', date: '2026-12-12', amount: 150000, currency: 'SYP', exchangeRate: 15000 },
     { id: 'vch_cold_tr1', vchNo: 'CL-1', type: 'سند مصروف / سلفة / أصل', partyId: 'acc_inv_cold', accountId: 'cash', date: '2026-12-13', amount: 2, currency: 'USD', exchangeRate: 15000 }
   ],
-  batches: [{ id: 'batch1', batchNo: 'B1', date: '2026-12-12', directExpenses: 5, directExpenseCurrency: 'USD', directExpenseExchangeRate: 15000, expensePayAccountId: 'cash' }],
+  batches: [
+    { id: 'batch1', batchNo: 'B1', date: '2026-12-12', directExpenses: 5, directExpenseCurrency: 'USD', directExpenseExchangeRate: 15000, expensePayAccountId: 'cash' },
+    { id: 'legacyLive', batchNo: 'B2', date: '2026-12-13', sourceType: 'live_purchase', testLiveCost: 50, buyCurrency: 'USD', buyExchangeRate: 15000 },
+    { id: 'flexConversion', batchNo: 'B3', date: '2026-12-14', sourceType: 'flexible_conversion', testLiveCost: 10, buyCurrency: 'USD', buyExchangeRate: 15000 }
+  ],
   coldExpenses: [{ id: 'cold1', date: '2026-12-12', amount: 2, currency: 'USD', exchangeRate: 15000, payAccountId: 'cash', warehouseId: 'wh1' }],
   currencyTransfers: [],
   transfers: [
@@ -58,7 +63,7 @@ const accountDescendants = (id, seen = new Set()) => {
   });
   return seen;
 };
-const analyzeBatch = () => ({ liveCost: 0 });
+const analyzeBatch = b => ({ liveCost: Number(b.testLiveCost||0) });
 const warehouseList = () => [{ id: 'wh1', name: 'البراد' }];
 
 const helpers = new Function(
@@ -94,6 +99,8 @@ const sypAccountRows = helpers.generalAccountTreeRows('root', '2026-12-01', '202
 });
 assert.equal(sypAccountRows.find(r => r.id === 'expense').close, 900000, 'SYP account-tree balance must use the posted ledger balance');
 assert.equal(sypAccountRows.find(r => r.id === 'unknownOpening').missing.length, 0, 'SYP opening balances do not need an FX rate when shown in SYP');
+const liveCostRows=helpers.generalAccountTreeRows('root','2026-12-01','2026-12-31','USD');
+assert.equal(liveCostRows.find(r=>r.id==='acc_cogs_live').close,50,'legacy live-batch cost must appear in USD at its saved purchase rate and flexible conversion must not be double-counted');
 
 const expenseRows = helpers.generalExpenseRows('2026-12-01', '2026-12-31', 'USD', 'root');
 assert(expenseRows.some(r => r.label === 'E1' && r.amount === 10), 'expense voucher must be converted at its own historical rate');
