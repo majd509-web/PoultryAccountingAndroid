@@ -6,7 +6,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis --ia32"
+    "dist:win": "electron-builder --win nsis --ia32 --x64"
   },
   "devDependencies": {
     "electron": "22.3.27",
@@ -22,7 +22,7 @@
       "package.json"
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["ia32"] }],
+      "target": [{ "target": "nsis", "arch": ["ia32", "x64"] }],
       "artifactName": "PoultryAccounting-Setup-${version}-${arch}.${ext}"
     },
     "nsis": {
