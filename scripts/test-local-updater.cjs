@@ -19,7 +19,7 @@ assert.equal(parseLocalInstaller('random-installer.exe', 'ia32', '1.0.0').ok, fa
 
 const deferredScript = buildDeferredInstallerScript();
 assert.match(deferredScript, /Wait-Process/);
-assert.match(deferredScript, /Start-Process -FilePath \\$InstallerPath/);
+assert.ok(deferredScript.includes('Start-Process -FilePath $InstallerPath'));
 assert.ok(deferredScript.indexOf('Wait-Process') < deferredScript.indexOf('Start-Process'));
 
 const goodBackup = JSON.stringify({ system: BACKUP_SYSTEM, version: 10, state: { accounts: [], items: [] } });
