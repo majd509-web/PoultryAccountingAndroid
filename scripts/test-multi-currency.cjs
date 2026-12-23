@@ -107,8 +107,8 @@ assert.equal(result.accCredit.acc_rev_sales, 0,
 state.salesInvoices = [];
 state.batches = [{
   id: 'batch-usd-expense', batchNo: 'B-USD', date: '2026-12-05',
-  sourceType: 'regular', directExpenses: 100, directExpenseCurrency: 'USD',
-  directExpenseExchangeRate: 15000, directExpensesSyp: 1500000,
+  sourceType: 'regular', directExpenses: 15, directExpenseCurrency: 'USD',
+  directExpenseExchangeRate: 15000, directExpensesSyp: 225000,
   expensePayAccountId: 'acc_cash_usd'
 }];
 state.coldExpenses = [{
@@ -118,11 +118,11 @@ state.coldExpenses = [{
 result = report('2026-12-01', '2026-12-31');
 assert.equal(result.accBal.acc_cash_usd, 75,
   'USD cashbox must be reduced by slaughter and cooling amounts exactly once');
-assert.equal(result.accDebit.acc_exp_wages, 1500000,
+assert.equal(result.accDebit.acc_exp_wages, 225000,
   'slaughter expense must be posted once in SYP base currency');
 assert.equal(result.accDebit.acc_inv_cold, 150000,
   'cooling asset movement must be posted in SYP base currency');
-assert.equal(result.periodExpenses, 1500000,
+assert.equal(result.periodExpenses, 225000,
   'slaughter wages must not be double-counted in net expenses');
 
 
