@@ -2808,7 +2808,6 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
         state.vouchers.filter(v => v.type === 'سند قبض من زبون' && v.partyId === stmtTargetId).forEach(v => {
           checkStatementFx('سند قبض '+(v.vchNo||v.id),v.currency||'SYP',v.exchangeRate,v.amount);
-          checkStatementFx('سند دفع '+(v.vchNo||v.id),v.currency||'SYP',v.exchangeRate,v.amount);
           const amt = historicalAmountFromSyp(historicalAmountToSyp(Number(v.amount||0),v.currency||'SYP',v.exchangeRate||0)||0,stmtCurrency,v.exchangeRate||0)||0;
           if (dateFrom && v.date < dateFrom) openingBal -= amt;
           else if (inPeriod(v.date, dateFrom, dateTo)) {
@@ -2887,6 +2886,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         });
 
         state.vouchers.filter(v => v.type === 'سند دفع لمورد' && v.partyId === stmtTargetId).forEach(v => {
+          checkStatementFx('سند دفع '+(v.vchNo||v.id),v.currency||'SYP',v.exchangeRate,v.amount);
           const amt = historicalAmountFromSyp(historicalAmountToSyp(Number(v.amount||0),v.currency||'SYP',v.exchangeRate||0)||0,stmtCurrency,v.exchangeRate||0)||0;
           if (dateFrom && v.date < dateFrom) openingBal -= amt;
           else if (inPeriod(v.date, dateFrom, dateTo)) {
