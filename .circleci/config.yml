@@ -33,8 +33,13 @@ jobs:
           command: |
             if (!(Test-Path "release")) { throw "Build did not create the release folder." }
             Get-ChildItem -Path "release" -Recurse | Format-Table FullName, Length
-            $installer = Get-ChildItem -Path "release" -Filter "*.exe" -Recurse | Select-Object -First 1
-            if ($null -eq $installer) { throw "No EXE installer was produced." }
+            $installer = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.0-ia32.exe" -Recurse | Select-Object -First 1
+            if ($null -eq $installer) { throw "Expected ia32 installer PoultryAccounting-Setup-1.0.0-ia32.exe was not produced." }
+            Write-Host "EXE_READY=$($installer.FullName)"
+            Write-Host "EXE_SIZE_BYTES=$($installer.Length)"
+      - store_artifacts:
+          path: release/PoultryAccounting-Setup-1.0.0-ia32.exe
+          destination: PoultryAccounting-Setup-1.0.0-ia32.exe
       - store_artifacts:
           path: release
           destination: windows-installer
