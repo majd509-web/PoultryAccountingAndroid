@@ -1577,7 +1577,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         if (inPeriod(b.date, fromD, toD)) {
           const batchExpense = Number(b.directExpenses || 0);
         const batchExpenseSyp = Number(b.directExpensesSyp ?? historicalAmountToSyp(batchExpense,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate||0) ?? 0);
-        warnFx('مصروف ذبح/تقطيع',b.batchNo||b.id,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate);
+        if(batchExpense>0)warnFx('مصروف ذبح/تقطيع',b.batchNo||b.id,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate);
         if (inPeriod(b.date, fromD, toD)) {
           if (b.sourceType === 'flexible_conversion') {
             periodBatchRaw += batchExpenseSyp;
