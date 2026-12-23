@@ -124,6 +124,17 @@ assert.equal(result.accDebit.acc_inv_cold, 150000,
   'cooling asset movement must be posted in SYP base currency');
 assert.equal(result.periodExpenses, 225000,
   'slaughter wages must not be double-counted in net expenses');
+state.batches.push({
+  id: 'batch-old-usd-expense', batchNo: 'B-OLD', date: '2026-11-05',
+  sourceType: 'regular', directExpenses: 5, directExpenseCurrency: 'USD',
+  directExpenseExchangeRate: 15000, directExpensesSyp: 75000,
+  expensePayAccountId: 'acc_cash_usd'
+});
+result = report('2026-12-01', '2026-12-31');
+assert.equal(result.accBal.acc_cash_usd, 70,
+  'historical slaughter expenses before the selected period must still reduce the closing cashbox balance');
+assert.equal(result.accDebit.acc_exp_wages, 225000,
+  'historical slaughter expenses must not enter the selected period expense movement');
 
 
 console.log('Passed multi-currency invoice/payment ledger, legacy FX, slaughter and cooling expense tests.');
