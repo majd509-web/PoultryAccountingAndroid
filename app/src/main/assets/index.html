@@ -1860,58 +1860,45 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const q=String(query||'').trim().toLowerCase();
       document.querySelectorAll('.account-tree-group').forEach(group=>{
         let visible=0;
-        group.querySelectorAll('.account-tree-leaf').forEach(row=>{
-          const match=!q||row.dataset.search.includes(q);
-          row.style.display=match?'':'none';
-          if(match)visible++;
-        });
+        group.querySelectorAll('.account-tree-leaf').forEach(row=>{const match=!q||row.dataset.search.includes(q);row.style.display=match?'':'none';if(match)visible++;});
         group.style.display=visible?'':'none';
-        if(q&&visible)group.open=true;
+        if(q&&visible){group.open=true;group.querySelectorAll('details.account-tree-node').forEach(node=>node.open=true);}
       });
     }
-    function toggleAccountTree(expand) {
-      document.querySelectorAll('.account-tree-group').forEach(group=>group.open=!!expand);
-    }
+    function toggleAccountTree(expand) {document.querySelectorAll('.account-tree-group,details.account-tree-node').forEach(node=>node.open=!!expand);}
     function viewAccounts(rep) {
       const groups=[...new Set(state.accounts.map(a=>a.category||'حسابات أخرى'))].sort((a,b)=>a.localeCompare(b,'ar'));
+      const childrenOf=id=>state.accounts.filter(a=>(a.parentId||'')===(id||''));
+      const renderNode=(account,depth=0)=>{
+        const kids=childrenOf(account.id).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true}));
+        const bal=Number(rep.accBal[account.id]??account.opening??0),searchable=(String(account.code)+' '+account.name+' '+account.category).toLowerCase();
+        const row=`<div class="account-tree-leaf" data-search="${esc(searchable)}" style="padding-right:${14+depth*22}px">
+          <span class="account-tree-name"><span class="tree-branch">${depth?'└─':'•'}</span><span class="tree-file">📄</span><span class="account-code">${esc(account.code)}</span><strong>${esc(account.name)}</strong></span>
+          <span>${esc(account.nature||'—')}</span><span class="num">${fmtNum(account.opening)}</span><span class="num ${bal>=0?'pos':'neg'}">${fmtNum(bal)}</span>
+          <span class="account-tree-actions"><button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModal('${account.id}')">تعديل</button><button type="button" class="btn btn-danger btn-xs" onclick="deleteAccount('${account.id}')">حذف</button><button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModalForParent('${account.id}')">+ فرعي</button></span>
+        </div>`;
+        if(!kids.length)return row;
+        return `<details class="account-tree-node" open><summary class="account-tree-node-summary">${row}</summary><div class="account-tree-children">${kids.map(child=>renderNode(child,depth+1)).join('')}</div></details>`;
+      };
       return `
         <div class="panel account-tree-panel">
-          <div class="panel-head">
-            <div><div class="panel-title">🌳 شجرة الحسابات</div><small style="color:#64748b">حسابات رئيسية وفرعية • دليل حسابات هرمي</small></div>
-            <button type="button" class="btn btn-emerald" onclick="openAccountModal()">+ إضافة حساب</button>
-          </div>
-          <div class="account-tree-toolbar no-print">
-            <input type="search" placeholder="ابحث برمز الحساب أو اسمه..." oninput="filterAccountTree(this.value)" />
-            <button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(true)">فتح الكل</button>
-            <button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(false)">طي الكل</button>
-          </div>
+          <div class="panel-head"><div><div class="panel-title">🌳 شجرة الحسابات</div><small style="color:#64748b">حسابات رئيسية وفرعية • دليل حسابات هرمي</small></div><button type="button" class="btn btn-emerald" onclick="openAccountModal()">+ إضافة حساب رئيسي</button></div>
+          <div class="account-tree-toolbar no-print"><input type="search" placeholder="ابحث برمز الحساب أو اسمه..." oninput="filterAccountTree(this.value)" /><button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(true)">فتح الكل</button><button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(false)">طي الكل</button></div>
           <div class="account-tree-head"><span>رمز الحساب / اسم الحساب</span><span>الطبيعة</span><span>الرصيد الافتتاحي</span><span>الرصيد الحالي</span><span>إجراءات</span></div>
           <div class="account-tree">
             ${groups.map(category=>{
-              const accounts=state.accounts.filter(a=>(a.category||'حسابات أخرى')===category).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true}));
-              const opening=accounts.reduce((n,a)=>n+Number(a.opening||0),0);
-              const balance=accounts.reduce((n,a)=>n+Number(rep.accBal[a.id]??a.opening??0),0);
-              return `
-                <details class="account-tree-group" open>
-                  <summary class="account-tree-parent">
-                    <span class="account-tree-name"><span class="tree-caret">▸</span><span class="tree-folder">📂</span><strong>${esc(category)}</strong><small>${accounts.length} حساب</small></span>
-                    <span>مجموعة</span><span class="num">${fmtNum(opening)}</span><span class="num ${balance>=0?'pos':'neg'}">${fmtNum(balance)}</span><span></span>
-                  </summary>
-                  ${accounts.map(a=>{
-                    const bal=rep.accBal[a.id]??a.opening;
-                    const searchable=(String(a.code)+' '+a.name+' '+a.category).toLowerCase();
-                    return `
-                      <div class="account-tree-leaf" data-search="${esc(searchable)}">
-                        <span class="account-tree-name"><span class="tree-branch">└─</span><span class="tree-file">📄</span><span class="account-code">${esc(a.code)}</span><strong>${esc(a.name)}</strong></span>
-                        <span>${esc(a.nature||'—')}</span><span class="num">${fmtNum(a.opening)}</span>
-                        <span class="num ${bal>=0?'pos':'neg'}">${fmtNum(bal)}</span>
-                        <span class="account-tree-actions"><button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModal('${a.id}')">تعديل</button><button type="button" class="btn btn-danger btn-xs" onclick="deleteAccount('${a.id}')">حذف</button></span>
-                      </div>`;
-                  }).join('')}
-                </details>`;
+              const roots=state.accounts.filter(a=>(a.category||'حسابات أخرى')===category&&!a.parentId).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true}));
+              const members=state.accounts.filter(a=>(a.category||'حسابات أخرى')===category);
+              const opening=members.reduce((n,a)=>n+Number(a.opening||0),0),balance=members.reduce((n,a)=>n+Number(rep.accBal[a.id]??a.opening??0),0);
+              return `<details class="account-tree-group" open><summary class="account-tree-parent"><span class="account-tree-name"><span class="tree-caret">▸</span><span class="tree-folder">📂</span><strong>${esc(category)}</strong><small>${members.length} حساب</small></span><span>مجموعة</span><span class="num">${fmtNum(opening)}</span><span class="num ${balance>=0?'pos':'neg'}">${fmtNum(balance)}</span><span></span></summary>${roots.map(root=>renderNode(root)).join('')}</details>`;
             }).join('')}
           </div>
         </div>`;
+    }
+    function openAccountModalForParent(parentId) {
+      openAccountModal();
+      const select=document.getElementById('f-acc-parent');
+      if(select){select.value=parentId;const parent=findAccount(parentId);if(parent)document.getElementById('f-acc-cat').value=parent.category;}
     }
 
     function viewItems(rep) {
@@ -2931,76 +2918,38 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     }
 
     // --- شجرة الحسابات (إضافة / تعديل / حذف) ---
-    function openAccountModal(editId = null) {
-      const acc = editId ? findAccount(editId) : null;
-      const nextCode = String(101 + state.accounts.length);
-      const cats = [
-        'الأصول المتداولة', 'سلف العمال', 'الأصول الثابتة', 'الخصوم المتداولة',
-        'حقوق الملكية', 'الإيرادات', 'تكلفة المبيعات', 'المصاريف التشغيلية',
-        'المصاريف والصيانة', 'المصاريف العمومية'
-      ];
-      const ccs = ['الذبح والتقطيع', 'المستودع والبراد', 'المبيعات والتوزيع', 'الإدارة والمحل'];
-
-      openModal(
-        acc ? 'تعديل حساب في الشجرة' : 'إضافة حساب / سلفة عامل / أصل جديد',
-        `
-          <div class="form-2col">
-            <div class="field"><label>رمز الحساب</label><input id="f-acc-code" value="${esc(acc ? acc.code : nextCode)}" /></div>
-            <div class="field"><label>اسم الحساب</label><input id="f-acc-name" value="${esc(acc ? acc.name : '')}" placeholder="مثلاً: سلفة العامل سامر" /></div>
-            <div class="field">
-              <label>التصنيف</label>
-              <select id="f-acc-cat">
-                ${cats.map(c => `<option value="${c}" ${acc && acc.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label>مركز الكلفة</label>
-              <select id="f-acc-cc">
-                ${ccs.map(c => `<option value="${c}" ${acc && acc.costCenter === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label>الطبيعة</label>
-              <select id="f-acc-nat">
-                <option value="مدين" ${!acc || acc.nature === 'مدين' ? 'selected' : ''}>مدين</option>
-                <option value="دائن" ${acc && acc.nature === 'دائن' ? 'selected' : ''}>دائن</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>الرصيد الافتتاحي</label>
-              <input id="f-acc-open" type="number" value="${acc ? Number(acc.opening || 0) : 0}" />
-            </div>
-          </div>
-        `,
-        `
-          <button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
-          <button type="button" class="btn btn-emerald" onclick="saveAccount('${editId || ''}')">حفظ الحساب</button>
-        `
-      );
+    function accountDescendants(id, seen=new Set()) {
+      state.accounts.filter(a=>a.parentId===id&&!seen.has(a.id)).forEach(a=>{seen.add(a.id);accountDescendants(a.id,seen);});
+      return seen;
     }
-
+    function openAccountModal(editId = null) {
+      const acc=editId?findAccount(editId):null,nextCode=String(101+state.accounts.length);
+      const cats=['الأصول المتداولة','سلف العمال','الأصول الثابتة','الخصوم المتداولة','حقوق الملكية','الإيرادات','تكلفة المبيعات','المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'];
+      const ccs=['الذبح والتقطيع','المستودع والبراد','المبيعات والتوزيع','الإدارة والمحل'];
+      const blocked=editId?accountDescendants(editId):new Set();
+      const parentOpts=state.accounts.filter(a=>a.id!==editId&&!blocked.has(a.id)).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true})).map(a=>`<option value="${a.id}" ${acc&&acc.parentId===a.id?'selected':''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('');
+      openModal(acc?'تعديل حساب في الشجرة':'إضافة حساب / حساب فرعي جديد',`
+        <div class="form-2col">
+          <div class="field"><label>رمز الحساب</label><input id="f-acc-code" value="${esc(acc?acc.code:nextCode)}" /></div>
+          <div class="field"><label>اسم الحساب</label><input id="f-acc-name" value="${esc(acc?acc.name:'')}" placeholder="اسم الحساب" /></div>
+          <div class="field" style="grid-column:1/-1"><label>الحساب الأب (اختياري)</label><select id="f-acc-parent"><option value="">حساب رئيسي ضمن التصنيف</option>${parentOpts}</select><small style="color:#64748b">اختر حساباً أباً لإنشاء حساب فرعي تحته، أو اتركه فارغاً لإنشاء حساب رئيسي.</small></div>
+          <div class="field"><label>التصنيف</label><select id="f-acc-cat">${cats.map(c=>`<option value="${c}" ${acc&&acc.category===c?'selected':''}>${c}</option>`).join('')}</select></div>
+          <div class="field"><label>مركز الكلفة</label><select id="f-acc-cc">${ccs.map(c=>`<option value="${c}" ${acc&&acc.costCenter===c?'selected':''}>${c}</option>`).join('')}</select></div>
+          <div class="field"><label>الطبيعة</label><select id="f-acc-nat"><option value="مدين" ${!acc||acc.nature==='مدين'?'selected':''}>مدين</option><option value="دائن" ${acc&&acc.nature==='دائن'?'selected':''}>دائن</option></select></div>
+          <div class="field"><label>الرصيد الافتتاحي</label><input id="f-acc-open" type="number" value="${acc?Number(acc.opening||0):0}" /></div>
+        </div>`,
+        `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-emerald" onclick="saveAccount('${editId||''}')">حفظ الحساب</button>`);
+    }
     function saveAccount(editId) {
-      const name = document.getElementById('f-acc-name').value.trim();
-      if (!name) return showToast('يرجى إدخال اسم الحساب', true);
-      const obj = {
-        id: editId || ('acc_' + Date.now()),
-        code: document.getElementById('f-acc-code').value.trim() || '999',
-        name,
-        category: document.getElementById('f-acc-cat').value,
-        costCenter: document.getElementById('f-acc-cc').value,
-        nature: document.getElementById('f-acc-nat').value,
-        opening: Number(document.getElementById('f-acc-open').value || 0)
-      };
-      if (editId) {
-        state.accounts = state.accounts.map(a => a.id === editId ? obj : a);
-        showToast('تم تعديل الحساب بنجاح');
-      } else {
-        state.accounts.push(obj);
-        showToast('تمت إضافة الحساب للشجرة بنجاح');
-      }
-      persistState();
-      closeModal();
-      renderApp();
+      const name=document.getElementById('f-acc-name').value.trim();
+      if(!name)return showToast('يرجى إدخال اسم الحساب',true);
+      const parentId=document.getElementById('f-acc-parent').value||'',parent=parentId?findAccount(parentId):null;
+      if(parentId&&!parent)return showToast('الحساب الأب غير موجود',true);
+      if(editId&&(parentId===editId||accountDescendants(editId).has(parentId)))return showToast('لا يمكن وضع الحساب تحت نفسه أو تحت أحد حساباته الفرعية',true);
+      const obj={id:editId||('acc_'+Date.now()),code:document.getElementById('f-acc-code').value.trim()||'999',name,parentId,category:parent?parent.category:document.getElementById('f-acc-cat').value,costCenter:document.getElementById('f-acc-cc').value,nature:document.getElementById('f-acc-nat').value,opening:Number(document.getElementById('f-acc-open').value||0)};
+      if(editId){state.accounts=state.accounts.map(a=>a.id===editId?obj:a);showToast('تم تعديل الحساب بنجاح');}
+      else{state.accounts.push(obj);showToast('تمت إضافة الحساب للشجرة بنجاح');}
+      persistState();closeModal();renderApp();
     }
 
     function deleteAccount(id) {
