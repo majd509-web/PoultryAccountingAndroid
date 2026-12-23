@@ -10,6 +10,7 @@ const source = html.slice(start, end);
 const accounts = [
   { id: 'acc_cash', opening: 1000000, currency: 'SYP', openingCurrency: 'SYP', nature: 'مدين', category: 'الأصول المتداولة' },
   { id: 'acc_cash_usd', opening: 100, currency: 'USD', openingCurrency: 'USD', nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_opening_fx_test', opening: 30000, currency: 'USD', openingCurrency: 'SYP', openingExchangeRate: 15000, nature: 'مدين', category: 'الأصول المتداولة' },
   { id: 'acc_bank', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
   { id: 'acc_rev_sales', opening: 0, nature: 'دائن', category: 'الإيرادات' },
   { id: 'acc_inv_raw', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
@@ -19,7 +20,7 @@ const accounts = [
   { id: 'acc_cogs_cold', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' }
 ];
 const state = {
-  accounts, customers: [{ id: 'c1', opening: 0 }], suppliers: [{ id: 's1', opening: 0 }],
+  accounts, customers: [{ id: 'c1', opening: 0 }, { id: 'c_opening_fx', opening: 2, openingCurrency: 'USD', openingExchangeRate: 15000 }], suppliers: [{ id: 's1', opening: 0 }, { id: 's_opening_fx', opening: 3, openingCurrency: 'USD', openingExchangeRate: 15000 }],
   batches: [], salesInvoices: [], purchaseInvoices: [], vouchers: [],
   currencyTransfers: [], transfers: [], coldExpenses: [], adjustments: [], items: []
 };
@@ -75,6 +76,12 @@ assert.equal(result.accBal.acc_cash_usd, 100);
 assert.equal(result.cusMap.c1.closeBal, 0);
 assert.equal(result.accCredit.acc_rev_sales, 1500000);
 assert.equal(result.fxWarnings.length, 0);
+assert.equal(result.accBal.acc_opening_fx_test, 2,
+  'account opening SYP must convert to USD using its saved opening rate');
+assert.equal(result.cusMap.c_opening_fx.closeBal, 30000,
+  'customer USD opening balance must convert to SYP using its saved opening rate');
+assert.equal(result.supMap.s_opening_fx.closeBal, 45000,
+  'supplier USD opening balance must convert to SYP using its saved opening rate');
 
 // SYP invoice, USD receipt: USD cash increases in USD; the remaining debt is
 // computed in SYP using the historical rate attached to the receipt.
