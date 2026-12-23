@@ -2386,7 +2386,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="field"><label>الدفع من</label><select id="f-cold-pay">${state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-cold-notes" placeholder="مصروف تبريد المستودع"/></div>
         </div>
-        <div class="callout-info" style="margin-top:10px">يُخصم المبلغ من الصندوق مرة واحدة، وتُحمّل تكلفته على مخزون هذا المستودع فقط. إذا كان المستودع فارغاً تبقى التكلفة معلّقة حتى دخول البضاعة.</div>`,
+        <div style="margin-top:10px;padding:10px;background:#eff6ff;border-right:3px solid #0ea5e9;border-radius:8px;color:#0f172a">يُخصم المبلغ من الصندوق مرة واحدة، وتُحمّل تكلفته على مخزون هذا المستودع فقط. إذا كان المستودع فارغاً تبقى التكلفة معلّقة حتى دخول البضاعة.</div>`,
         `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-sky" onclick="saveColdExpense()">حفظ مصروف التبريد</button>`);
     }
     function saveColdExpense(){
