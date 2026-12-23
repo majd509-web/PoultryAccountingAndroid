@@ -1,0 +1,19 @@
+stages:
+  - build
+
+build_windows_installer:
+  stage: build
+  tags:
+    - saas-windows-medium-amd64
+  timeout: 45m
+  script:
+    - node --version
+    - npm --version
+    - npm install
+    - npm run dist:win
+  artifacts:
+    name: "PoultryAccounting-Windows-Installer"
+    paths:
+      - release/*.exe
+    expire_in: 14 days
+    when: on_success
