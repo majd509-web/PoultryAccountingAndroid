@@ -1915,9 +1915,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="kpi-note">الموردون المسجلون: ${state.suppliers.length}</div>
         </div>
         <div class="kpi-card violet">
-          <div class="kpi-title">❄️ قيمة المخزون</div>
-          <div class="kpi-value num">${fmtNum(rep.closeInvVal)} <small style="font-size:0.72rem">${esc(cur)}</small></div>
-          <div class="kpi-note">${lowItems > 0 ? `⚠️ ${lowItems} أصناف تحت الحد الأدنى` : '✅ المخزون ضمن الحدود'}</div>
+          <div class="kpi-title">❄️ قيمة المخزون الأساسية</div>
+          <div class="kpi-value num">${(()=>{const code=normalizeCurrency(state.settings.stockDisplayCurrency||'SYP'),value=displayAmountFromBaseSyp(rep.closeInvVal,code);return value===null?'—':fmtNum(value)})()} <small style="font-size:0.72rem">${currencyLabel(state.settings.stockDisplayCurrency||'SYP')}</small></div>
+          ${displayCurrencyControls(state.settings.stockDisplayCurrency||'SYP','setStockDisplayCurrency')}
+          <div class="kpi-note">${normalizeCurrency(state.settings.stockDisplayCurrency||'SYP')==='USD'?'التحويل بسعر العرض الذي تحدده يدوياً. ':''}${lowItems > 0 ? `⚠️ ${lowItems} أصناف تحت الحد الأدنى` : '✅ المخزون ضمن الحدود'}</div>
         </div>
         <div class="kpi-card ${rep.netProfit >= 0 ? '' : 'rose'}">
           <div class="kpi-title">📈 صافي ربح الفترة</div>
@@ -2172,6 +2173,11 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
     function viewParties(rep) {
       return `
+        <div class="panel" style="margin-bottom:12px;padding:10px 14px">
+          <div style="font-weight:700;font-size:13px">عملة عرض أرصدة الزبائن والموردين</div>
+          ${displayCurrencyControls(partyDisplayCurrency,'setPartyDisplayCurrency')}
+          <small style="color:#64748b">هذا اختيار عرض للأرصدة الحالية فقط؛ كشف كل طرف التفصيلي يحوّل كل حركة بسعرها التاريخي.</small>
+        </div>
         <div class="grid-2">
           <div class="panel">
             <div class="panel-head">
@@ -2195,7 +2201,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <tr>
                         <td><strong>${esc(c.name)}</strong><div style="font-size:0.72rem;color:#64748b">${esc(c.phone || '')} • ${esc(c.address || '')}</div></td>
                         <td><span class="pill pill-sky">${esc(c.type)}</span></td>
-                        <td class="num ${bal > 0 ? 'neg' : 'pos'}">${fmtNum(bal)}</td>
+                        <td class="num ${bal > 0 ? 'neg' : 'pos'}">${displayAmountFromBaseSyp(bal,partyDisplayCurrency)===null?'—':fmtNum(displayAmountFromBaseSyp(bal,partyDisplayCurrency))} <small>${currencyLabel(partyDisplayCurrency)}</small></td>
                         <td style="white-space:nowrap;">
                           <button type="button" class="btn btn-ghost btn-xs" onclick="goStatement('customer','${c.id}')">كشف</button>
                           <button type="button" class="btn btn-ghost btn-xs" onclick="openCustomerModal('${c.id}')">تعديل</button>
@@ -2231,7 +2237,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
                       <tr>
                         <td><strong>${esc(s.name)}</strong><div style="font-size:0.72rem;color:#64748b">${esc(s.phone || '')} • ${esc(s.address || '')}</div></td>
                         <td><span class="pill pill-amber">${esc(s.type)}</span></td>
-                        <td class="num ${bal > 0 ? 'warn' : 'pos'}">${fmtNum(bal)}</td>
+                        <td class="num ${bal > 0 ? 'warn' : 'pos'}">${displayAmountFromBaseSyp(bal,partyDisplayCurrency)===null?'—':fmtNum(displayAmountFromBaseSyp(bal,partyDisplayCurrency))} <small>${currencyLabel(partyDisplayCurrency)}</small></td>
                         <td style="white-space:nowrap;">
                           <button type="button" class="btn btn-ghost btn-xs" onclick="goStatement('supplier','${s.id}')">كشف</button>
                           <button type="button" class="btn btn-ghost btn-xs" onclick="openSupplierModal('${s.id}')">تعديل</button>
