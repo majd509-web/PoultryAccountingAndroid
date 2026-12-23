@@ -38,8 +38,8 @@ jobs:
       - name: Verify both installer architectures
         shell: pwsh
         run: |
-          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.0-ia32.exe"
-          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.0-x64.exe"
+          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.1-ia32.exe"
+          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.1-x64.exe"
           if (-not $x86 -or -not $x64) { throw "Expected both ia32 and x64 installers." }
       - name: Upload installer
         uses: actions/upload-artifact@v4
