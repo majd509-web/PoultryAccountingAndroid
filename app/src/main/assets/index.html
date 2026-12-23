@@ -880,6 +880,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       <button id="license-activate-btn" type="button" onclick="activateAppLicense()" style="width:100%;padding:13px;border:0;border-radius:9px;background:#059669;color:#fff;font-size:16px;font-weight:800">تفعيل الجهاز</button>
       <p id="license-message" role="status" style="font-size:13px;color:#b91c1c;margin-top:13px;min-height:22px"></p>
       <p style="font-size:11px;color:#64748b;margin-top:8px">إعداد وإشراف: الأستاذ مجد السعيد</p>
+      <p style="font-size:12px;color:#64748b;margin-top:4px;direction:ltr">+963 952 442 472</p>
     </div>
   </div>
 
@@ -1199,6 +1200,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     if(!Array.isArray(state.currencyTransfers)) state.currencyTransfers=[];
     state.settings.baseCurrency = 'SYP';
     // All pre-existing records are legacy SYP records. Never revalue or rewrite their amounts.
+    if (!state.accounts.some(a => a.id === 'acc_cash_usd')) state.accounts.push({ id: 'acc_cash_usd', code: '101.2', name: 'صندوق الدولار الأمريكي', category: 'الأصول المتداولة', costCenter: 'الإدارة والمحل', nature: 'مدين', opening: 0, currency: 'USD' });
     state.accounts.forEach(a => {
       if (a.id === 'acc_cash' || a.id === 'acc_bank') a.currency = 'SYP';
       if (a.id === 'acc_cash_usd') a.currency = 'USD';
