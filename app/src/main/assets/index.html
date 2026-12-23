@@ -968,7 +968,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           { id: 'acc_cogs_cold', code: '502', name: 'تكلفة التبريد المحملة على المبيعات', category: 'تكلفة المبيعات', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_cap', code: '301', name: 'رأس المال', category: 'حقوق الملكية', costCenter: 'الإدارة والمحل', nature: 'دائن', opening: 0 },
           { id: 'acc_rev_sales', code: '401', name: 'إيرادات مبيعات الفروج والقطع', category: 'الإيرادات', costCenter: 'المبيعات والتوزيع', nature: 'دائن', opening: 0 },
-          { id: 'acc_cogs_live', code: '501', name: 'مشتريات الفروج الحي والني', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
+          { id: 'acc_cogs_live', code: '501', name: 'تكلفة المواد الخام المستهلكة', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_wages', code: '601', name: 'رواتب وأجور العمال', category: 'المصاريف التشغيلية', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_maint', code: '611', name: 'صيانة الآلات والبرادات', category: 'المصاريف والصيانة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 }
         ],
@@ -1003,7 +1003,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           { id: 'acc_cap', code: '301', name: 'رأس المال', category: 'حقوق الملكية', costCenter: 'الإدارة والمحل', nature: 'دائن', opening: 66950000 },
           { id: 'acc_rev_sales', code: '401', name: 'إيرادات مبيعات الفروج والقطع', category: 'الإيرادات', costCenter: 'المبيعات والتوزيع', nature: 'دائن', opening: 0 },
           { id: 'acc_rev_byprod', code: '402', name: 'إيرادات بيع الريش والمخلفات', category: 'الإيرادات', costCenter: 'الذبح والتقطيع', nature: 'دائن', opening: 0 },
-          { id: 'acc_cogs_live', code: '501', name: 'مشتريات الفروج الحي والني', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
+          { id: 'acc_cogs_live', code: '501', name: 'تكلفة المواد الخام المستهلكة', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_wages', code: '601', name: 'رواتب وأجور عمال التقطيع', category: 'المصاريف التشغيلية', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_pack', code: '602', name: 'أكياس تغليف وصحون وثلج', category: 'المصاريف التشغيلية', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_spice', code: '603', name: 'بهارات وتتبيلات الشاورما والشيش', category: 'المصاريف التشغيلية', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
@@ -1090,7 +1090,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             invNo: 'P-2001',
             date: isoDate(-2),
             supplierId: 'sup_1',
-            targetAccountId: 'acc_cogs_live',
+            targetAccountId: 'acc_inv_raw',
             paymentType: 'آجل (ذمم)',
             payAccount: 'acc_cash',
             paidAmount: 2500000,
@@ -1161,6 +1161,12 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     if(inventoryAccount) inventoryAccount.name='مخزون البضاعة';
     const rawChickenItem = state.items.find(i=>i.id==='itm_live');
     if(rawChickenItem){rawChickenItem.name='فروج ني';rawChickenItem.category='مادة خام';}
+    // ترحيل فواتير شراء المواد المخزنية القديمة من حساب التكلفة إلى حساب المخزون.
+    // حساب تكلفة المواد الخام يبقى مخصصاً لإثبات تكلفة المادة عند استهلاكها في التقطيع.
+    (state.purchaseInvoices||[]).forEach(inv=>{
+      const hasStockLines=Array.isArray(inv.lines)&&inv.lines.some(line=>line.itemId&&state.items.some(item=>item.id===line.itemId));
+      if(hasStockLines&&inv.targetAccountId==='acc_cogs_live') inv.targetAccountId='acc_inv_raw';
+    });
     let activeTab = 'dashboard';
     let dateFrom = isoDate(-30);
     let dateTo = isoDate(0);
