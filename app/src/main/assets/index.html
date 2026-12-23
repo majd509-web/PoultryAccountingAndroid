@@ -1238,14 +1238,14 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     let stmtTargetId = '';
     let stmtCurrency = 'SYP';
     let stmtViewMode = 'detailed'; // summary | detailed
-    let partyDisplayCurrency = 'SYP';
+    let partyDisplayCurrency = normalizeCurrency(state.settings.partyDisplayCurrency||'SYP');
     function setStockDisplayCurrency(code){state.settings.stockDisplayCurrency=normalizeCurrency(code);persistState();renderApp();}
-    function setPartyDisplayCurrency(code){partyDisplayCurrency=normalizeCurrency(code);renderApp();}
+    function setPartyDisplayCurrency(code){partyDisplayCurrency=normalizeCurrency(code);state.settings.partyDisplayCurrency=partyDisplayCurrency;persistState();renderApp();}
     function setDisplayExchangeRate(value){const rate=Number(value);if(!Number.isFinite(rate)||rate<=0)return showToast('أدخل سعر صرف صحيحاً: ليرة سورية لكل دولار',true);state.settings.displayExchangeRate=rate;persistState();renderApp();}
     function displayAmountFromBaseSyp(value,currency){const code=normalizeCurrency(currency),amount=Number(value||0);if(code==='SYP')return amount;const rate=Number(state.settings.displayExchangeRate||0);return rate>0?amount/rate:null;}
     function partyHasMissingFx(kind,id){
       const opening=kind==='customer'?findCustomer(id):findSupplier(id);
-      if(Number(opening?.opening||0)>0&&normalizeCurrency(opening?.openingCurrency||'SYP')==='USD'&&!(Number(opening?.openingExchangeRate)>0))return true;
+      if(Math.abs(Number(opening?.opening||0))>0&&normalizeCurrency(opening?.openingCurrency||'SYP')==='USD'&&!(Number(opening?.openingExchangeRate)>0))return true;
       const invoices=kind==='customer'?state.salesInvoices.filter(x=>x.customerId===id):state.purchaseInvoices.filter(x=>x.supplierId===id);
       if(invoices.some(x=>{
         const total=(x.lines||[]).reduce((n,l)=>n+Number(l.qty||0)*Number(l.price||0),0);
@@ -2758,7 +2758,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const lines = [];
       const statementFxWarnings = [];
       const checkStatementFx = (label,currency,rate,amount) => {
-        if(Number(amount||0)>0 && (normalizeCurrency(currency)==='USD' || stmtCurrency==='USD') && !(Number(rate)>0)) statementFxWarnings.push(label);
+        if(Math.abs(Number(amount||0))>0 && (normalizeCurrency(currency)==='USD' || stmtCurrency==='USD') && !(Number(rate)>0)) statementFxWarnings.push(label);
       };
 
       if (stmtKind === 'customer' && stmtTargetId) {
