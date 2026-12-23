@@ -8,8 +8,8 @@ const end = html.indexOf('\n    function buildJournal', start);
 assert(start >= 0 && end > start, 'ledger function boundaries must exist');
 const source = html.slice(start, end);
 const accounts = [
-  { id: 'acc_cash', opening: 1000000, nature: 'مدين', category: 'الأصول المتداولة' },
-  { id: 'acc_cash_usd', opening: 100, nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_cash', opening: 1000000, currency: 'SYP', openingCurrency: 'SYP', nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_cash_usd', opening: 100, currency: 'USD', openingCurrency: 'USD', nature: 'مدين', category: 'الأصول المتداولة' },
   { id: 'acc_bank', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
   { id: 'acc_rev_sales', opening: 0, nature: 'دائن', category: 'الإيرادات' },
   { id: 'acc_inv_raw', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
@@ -34,10 +34,21 @@ const historicalAmountToSyp = (amount, currency, rate) => {
   if (normalizeCurrency(currency) === 'SYP') return n;
   return Number(rate) > 0 ? n * Number(rate) : null;
 };
+const historicalAmountFromSyp = (amountSyp, currency, rate) => {
+  const n = Number(amountSyp || 0);
+  if (normalizeCurrency(currency) === 'SYP') return n;
+  return Number(rate) > 0 ? n / Number(rate) : null;
+};
+const historicalConvert = (amount, fromCurrency, fromRate, toCurrency, toRate) => {
+  const base = historicalAmountToSyp(amount, fromCurrency, fromRate);
+  return base === null ? null : historicalAmountFromSyp(base, toCurrency, toRate);
+};
 const context = {
   state,
   normalizeCurrency,
   historicalAmountToSyp,
+  historicalAmountFromSyp,
+  historicalConvert,
   findAccount: id => accounts.find(a => a.id === id),
   findItem: () => null,
   findCustomer: id => state.customers.find(c => c.id === id),
