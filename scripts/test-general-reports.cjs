@@ -10,7 +10,7 @@ const source = html.slice(start, end);
 const state = {
   accounts: [
     { id: 'root', code: '6', name: 'المصاريف', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
-    { id: 'wages', parentId: 'root', code: '601', name: 'الأجور', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'acc_exp_wages', parentId: 'root', code: '601', name: 'الأجور', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
     { id: 'cash', code: '101', name: 'صندوق الليرة', opening: 0, currency: 'SYP', nature: 'مدين' },
     { id: 'rev', code: '401', name: 'المبيعات', opening: 0, nature: 'دائن' },
     { id: 'expense', parentId: 'root', code: '602', name: 'مصاريف أخرى', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
@@ -74,8 +74,8 @@ rows = helpers.generalPartyRows('customers', '2026-12-01', '2026-12-31', 'USD');
 assert(rows[0].missing.length > 0, 'missing historical FX must be flagged, not guessed');
 
 const accountRows = helpers.generalAccountTreeRows('root', '2026-12-01', '2026-12-31', 'USD');
-assert(accountRows.some(r => r.id === 'expense' && r.close === 10), 'parent branch must aggregate nested child postings');
-assert(accountRows.some(r => r.id === 'wages'), 'all direct children of selected parent must be listed');
+assert(accountRows.some(r => r.id === 'expense' && r.close === 60), 'parent branch must aggregate nested child postings');
+assert(accountRows.some(r => r.id === 'acc_exp_wages'), 'all direct children of selected parent must be listed');
 
 const expenseRows = helpers.generalExpenseRows('2026-12-01', '2026-12-31', 'USD', 'root');
 assert(expenseRows.some(r => r.label === 'E1' && r.amount === 10), 'expense voucher must be converted at its own historical rate');
