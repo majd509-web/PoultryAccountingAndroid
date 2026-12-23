@@ -1445,20 +1445,24 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           if(b.inputMaterial.itemId)push(b.date,'out',{itemId:b.inputMaterial.itemId,wh:b.inputMaterial.warehouseId||'wh_main',qty:Number(b.inputMaterial.qty||0)},2);
           const rawInputCost=Number(b.inputMaterial.qty||0)*Number(b.inputMaterial.unitCost||0);
           const baseOutputUnitCost=an.totalCutsKg>0?rawInputCost/an.totalCutsKg:0;
-          an.cutRows.forEach(c=>{if(c.itemId&&Number(c.weight||0)>0)push(b.date,'in',{itemId:c.itemId,wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:baseOutputUnitCost,coldValue:Number(b.inputMaterial.coldUnitCost||0)*Number(b.inputMaterial.qty||0)*Number(c.weight||0)/Math.max(0.000001,an.totalCutsKg)},3);});
+          const baseOutputUnitCostUsd=an.totalCutsKg>0&&b.inputMaterial.usdUnitCost!==null&&b.inputMaterial.usdUnitCost!==undefined&&Number.isFinite(Number(b.inputMaterial.usdUnitCost))?Number(b.inputMaterial.usdUnitCost)*Number(b.inputMaterial.qty||0)/an.totalCutsKg:null;
+          an.cutRows.forEach(c=>{if(c.itemId&&Number(c.weight||0)>0)push(b.date,'in',{itemId:c.itemId,wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:baseOutputUnitCost,usdUnitCost:baseOutputUnitCostUsd,coldValue:Number(b.inputMaterial.coldUnitCost||0)*Number(b.inputMaterial.qty||0)*Number(c.weight||0)/Math.max(0.000001,an.totalCutsKg)},3);});
         }else{
           const wh=b.warehouseId||'wh_main';
           if(b.sourceType==='raw_stock'&&Number(b.liveWeight||0)>0)push(b.date,'out',{itemId:'itm_live',wh,qty:Number(b.liveWeight||0)},2);
           const baseLiveCost=Number(b.liveWeight||0)*Number(b.buyPricePerKg||0);
+          const buyCurrency=b.buyCurrency||b.currency||'SYP',buyRate=Number(b.buyExchangeRate||b.exchangeRate||0);
+          const baseLiveCostUsd=historicalConvert(baseLiveCost,buyCurrency,buyRate,'USD',buyRate);
           an.cutRows.forEach(c=>{
             if(!c.itemId||Number(c.weight||0)<=0)return;
             const share=an.totalExpectedRev>0?Number(c.rev||0)/an.totalExpectedRev:(an.cutRows.length?1/an.cutRows.length:0);
             const baseUnitCost=Number(c.weight)>0?(baseLiveCost*share)/Number(c.weight):0;
-            push(b.date,'in',{itemId:c.itemId,wh,qty:Number(c.weight),unitCost:baseUnitCost},3);
+            const usdUnitCost=baseLiveCostUsd!==null&&Number(c.weight)>0?(baseLiveCostUsd*share)/Number(c.weight):null;
+            push(b.date,'in',{itemId:c.itemId,wh,qty:Number(c.weight),unitCost:baseUnitCost,usdUnitCost},3);
           });
         }
       });
-      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:(historicalAmountToSyp(Number(l.price||0),p.currency||'SYP',p.exchangeRate||0)??0)},1);}));
+      state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:(historicalAmountToSyp(Number(l.price||0),p.currency||'SYP',p.exchangeRate||0)??0),usdUnitCost:historicalConvert(Number(l.price||0),p.currency||'SYP',p.exchangeRate||0,'USD',p.exchangeRate||0)},1);}));
       state.salesInvoices.forEach(v=>(v.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(v.date,'out',{itemId:l.itemId,wh:l.warehouseId||v.warehouseId||'wh_main',qty:Number(l.qty)},4);}));
       (state.adjustments||[]).forEach(a=>{if(a.itemId&&Number(a.qty||0)!==0)push(a.date,'adjust',{itemId:a.itemId,wh:a.warehouseId||'wh_main',qty:Number(a.qty)});});
       (state.transfers||[]).forEach(t=>(t.lines||[]).forEach(l=>{
@@ -1471,7 +1475,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const balances={},pendingCold={};
       const ensure=(wh,itemId)=>{
         if(!balances[wh])balances[wh]={};
-        return balances[wh][itemId]||(balances[wh][itemId]={qty:0,value:0,coldValue:0});
+        return balances[wh][itemId]||(balances[wh][itemId]={qty:0,value:0,coldValue:0,usdValue:0,unknownUsdQty:0});
       };
       const warehouseItems=wh=>Object.values(balances[wh]||{});
       const warehouseQty=wh=>warehouseItems(wh).reduce((n,x)=>n+x.qty,0);
@@ -1484,7 +1488,12 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       };
       state.items.forEach(item=>{
         const q=Number(item.openingQty||0);
-        if(q>0){const x=ensure('wh_main',item.id);x.qty=q;x.value=q*Number(item.openingCost||item.wholesale||0);}
+        if(q>0){
+          const x=ensure('wh_main',item.id),openingCost=Number(item.openingCost||item.wholesale||0);
+          x.qty=q;x.value=q*openingCost;
+          const openingUsd=historicalConvert(openingCost,item.openingCostCurrency||'SYP',item.openingCostExchangeRate||0,'USD',item.openingCostExchangeRate||0);
+          if(openingUsd===null)x.unknownUsdQty+=q;else x.usdValue+=q*openingUsd;
+        }
       });
       const snapshot=()=>{
         const copy={};
@@ -3538,6 +3547,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             <div class="field"><label>حد التنبيه</label><input id="f-itm-min" type="number" step="0.1" value="${it ? Number(it.minStock || 0) : 20}" /></div>
             <div class="field"><label>رصيد أول المدة</label><input id="f-itm-open" type="number" step="0.1" value="${it ? Number(it.openingQty || 0) : 0}" /></div>
             <div class="field"><label>كلفة الوحدة الافتتاحية</label><input id="f-itm-cost" type="number" value="${it ? Number(it.openingCost || 0) : 0}" /></div>
+          <div class="field"><label>عملة كلفة المخزون الافتتاحي</label><select id="f-itm-cost-currency"><option value="SYP" ${!it||normalizeCurrency(it.openingCostCurrency||'SYP')==='SYP'?'selected':''}>الليرة السورية</option><option value="USD" ${it&&normalizeCurrency(it.openingCostCurrency||'SYP')==='USD'?'selected':''}>الدولار الأمريكي</option></select></div>
+          <div class="field"><label>سعر الصرف بتاريخ المخزون الافتتاحي (ل.س لكل $)</label><input id="f-itm-cost-rate" type="number" min="0.000001" step="any" value="${it&&Number(it.openingCostExchangeRate)>0?Number(it.openingCostExchangeRate):''}" placeholder="أدخله إذا كانت الكلفة بالليرة"/></div>
           </div>
         `,
         `
@@ -3560,7 +3571,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         retail: Number(document.getElementById('f-itm-rt').value || 0),
         minStock: Number(document.getElementById('f-itm-min').value || 0),
         openingQty: Number(document.getElementById('f-itm-open').value || 0),
-        openingCost: Number(document.getElementById('f-itm-cost').value || 0)
+        openingCost: Number(document.getElementById('f-itm-cost').value || 0),
+        openingCostCurrency: normalizeCurrency(document.getElementById('f-itm-cost-currency').value),
+        openingCostExchangeRate: Number(document.getElementById('f-itm-cost-rate').value || 0)
       };
       if (editId) {
         state.items = state.items.map(i => i.id === editId ? obj : i);
