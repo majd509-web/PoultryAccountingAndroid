@@ -1959,9 +1959,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         </div>
         <div class="kpi-card violet">
           <div class="kpi-title">❄️ قيمة المخزون الأساسية</div>
-          <div class="kpi-value num">${(()=>{const code=normalizeCurrency(state.settings.stockDisplayCurrency||'SYP'),value=displayAmountFromBaseSyp(rep.closeInvVal,code);return value===null||rep.fxWarnings.some(w=>w.kind==='فاتورة شراء')?'—':fmtNum(value)})()} <small style="font-size:0.72rem">${currencyLabel(state.settings.stockDisplayCurrency||'SYP')}</small></div>
+          <div class="kpi-value num">${(()=>{const code=normalizeCurrency(state.settings.stockDisplayCurrency||'SYP');if(code==='SYP')return fmtNum(rep.closeInvVal);const unknown=rep.wh.reduce((n,x)=>n+Number(x.unknownUsdQty||0),0),usd=rep.wh.reduce((n,x)=>n+Number(x.usdValue||0),0);return unknown>0.00000001?'—':fmtNum(usd)})()} <small style="font-size:0.72rem">${currencyLabel(state.settings.stockDisplayCurrency||'SYP')}</small></div>
           ${displayCurrencyControls(state.settings.stockDisplayCurrency||'SYP','setStockDisplayCurrency')}
-          <div class="kpi-note">${rep.fxWarnings.some(w=>w.kind==='فاتورة شراء')?'⚠️ توجد فواتير شراء بالدولار بلا سعر تاريخي؛ قيمة المخزون غير متاحة حتى تصحيحها. ':normalizeCurrency(state.settings.stockDisplayCurrency||'SYP')==='USD'?'التحويل بسعر العرض الذي تحدده يدوياً. ':''}${lowItems > 0 ? `⚠️ ${lowItems} أصناف تحت الحد الأدنى` : '✅ المخزون ضمن الحدود'}</div>
+          <div class="kpi-note">${normalizeCurrency(state.settings.stockDisplayCurrency||'SYP')==='USD'&&rep.wh.some(x=>Number(x.unknownUsdQty||0)>0.00000001)?'⚠️ توجد كميات مخزون لا تملك كلفة تاريخية بالدولار؛ القيمة غير متاحة حتى تصحيحها. ':''}${lowItems > 0 ? `⚠️ ${lowItems} أصناف تحت الحد الأدنى` : '✅ المخزون ضمن الحدود'}</div>
         </div>
         <div class="kpi-card ${rep.netProfit >= 0 ? '' : 'rose'}">
           <div class="kpi-title">📈 صافي ربح الفترة</div>
