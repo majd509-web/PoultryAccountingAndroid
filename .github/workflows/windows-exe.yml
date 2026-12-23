@@ -8,11 +8,13 @@ on:
   push:
     branches:
       - windows-desktop-exe
+      - fix/cold-storage-costing-and-updater
     paths:
       - 'app/src/main/assets/index.html'
       - 'desktop/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'scripts/**'
       - '.github/workflows/windows-exe.yml'
 
 jobs:
@@ -25,6 +27,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Validate embedded JavaScript syntax
+        run: node scripts/validate-inline-js.cjs
+      - name: Run warehouse cooling-cost regression tests
+        run: node scripts/test-cold-costing.cjs
       - name: Install dependencies
         run: npm install
       - name: Build 32-bit and 64-bit Windows installers

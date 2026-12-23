@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const https = require('https');
+const { spawn } = require('child_process');
 
 const LICENSE_URL = 'https://fragrant-salad-d012.majd-509.workers.dev';
 const PUBLIC_KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5OBrmmEVxH+q9Vntxu8DgWt+tF1CzFBTuo+3DeF3+gfLj/W+WLRsywg+XjYKV22rnVPBQ/uhNUFQKrMuZnB7VNbbrPTt32evA3RRNwYlSA2YXQn0IvIc6xT9sf9AovvOy9o/YvKNM+KRoYKmh0Km/cTW61ZxQNennila+0l54mbjPmVALeJMtHfOG05iEjS/NeysnfZiupGDSNosDXGfUIyWmvTLlJQj7wPuf4dVqqbTBTOm3S3xOet8H0XPYVOIFP7j07bsznXrr+Ryo991rTIp1sZxBkvN3Rjk3+z9j8LSsyqIVvSi1/g+CYU+GXuX2361XKwZxlwqMjK42UZruQIDAQAB';
@@ -122,6 +123,61 @@ ipcMain.handle('backup:open', async () => {
   return result.canceled || !result.filePaths[0]
     ? { canceled: true }
     : { canceled: false, contents: fs.readFileSync(result.filePaths[0], 'utf8') };
+});
+
+
+ipcMain.handle('update:install-local', async (_event, backupText) => {
+  let backup;
+  try {
+    backup = JSON.parse(String(backupText || ''));
+    if (!backup || backup.system !== 'نظام محاسبة مدبح فروج وتقطيع شامل' || !backup.state || typeof backup.state !== 'object') {
+      return { ok: false, error: 'تعذر التحقق من بيانات النسخة الاحتياطية؛ أوقفنا التحديث لحماية بياناتك.' };
+    }
+  } catch (_) {
+    return { ok: false, error: 'بيانات النسخة الاحتياطية غير صالحة؛ لم يبدأ التحديث.' };
+  }
+  const picked = await dialog.showOpenDialog(mainWindow, {
+    title: 'اختر ملف تحديث محاسبة مدبح الفروج',
+    properties: ['openFile'],
+    filters: [{ name: 'ملف تحديث البرنامج', extensions: ['exe'] }]
+  });
+  if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true };
+  const installerPath = picked.filePaths[0];
+  const base = path.basename(installerPath);
+  const match = base.match(/^PoultryAccounting-Setup-(\d+\.\d+\.\d+)-(ia32|x64)\.exe$/i);
+  if (!match) return { ok: false, error: 'اسم الملف غير معتمد. اختر ملف PoultryAccounting-Setup الخاص بالبرنامج.' };
+  const targetArch = match[2].toLowerCase();
+  if (targetArch !== process.arch) {
+    return { ok: false, error: 'هذا الملف مخصص لمعمارية مختلفة. نسخة البرنامج الحالية: ' + process.arch + '، والملف: ' + targetArch + '.' };
+  }
+  const nextVersion = match[1].split('.').map(Number);
+  const currentVersion = app.getVersion().split('.').map(Number);
+  let newer = false;
+  for (let i = 0; i < 3; i++) {
+    if (nextVersion[i] > (currentVersion[i] || 0)) { newer = true; break; }
+    if (nextVersion[i] < (currentVersion[i] || 0)) break;
+  }
+  if (!newer) return { ok: false, error: 'إصدار ملف التحديث يجب أن يكون أحدث من الإصدار المثبت (' + app.getVersion() + ').' };
+  try {
+    if (!fs.existsSync(installerPath) || !fs.statSync(installerPath).isFile()) return { ok: false, error: 'ملف التحديث غير موجود أو غير صالح.' };
+    const backupDir = path.join(app.getPath('userData'), 'update-backups');
+    fs.mkdirSync(backupDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupPath = path.join(backupDir, 'before-update-' + stamp + '.json');
+    fs.writeFileSync(backupPath, JSON.stringify(backup, null, 2), { flag: 'wx' });
+    await new Promise((resolve, reject) => {
+      const child = spawn(installerPath, [], { detached: true, stdio: 'ignore', windowsHide: false });
+      child.once('error', reject);
+      child.once('spawn', () => {
+        child.unref();
+        setTimeout(() => app.quit(), 700);
+        resolve();
+      });
+    });
+    return { ok: true, version: match[1], arch: targetArch, backupSaved: true };
+  } catch (error) {
+    return { ok: false, error: 'تعذر بدء التحديث: ' + (error.message || 'خطأ غير معروف') };
+  }
 });
 
 function createWindow() {
