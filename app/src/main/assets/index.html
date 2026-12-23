@@ -1292,11 +1292,19 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         const an=analyzeBatch(b);
         if(b.inputMaterial){
           if(b.inputMaterial.itemId)push(b.date,'out',{itemId:b.inputMaterial.itemId,wh:b.inputMaterial.warehouseId||'wh_main',qty:Number(b.inputMaterial.qty||0)},2);
-          an.cutRows.forEach(c=>{if(c.itemId&&Number(c.weight||0)>0)push(b.date,'in',{itemId:c.itemId,wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:Number(c.unitCost||0),coldValue:Number(b.inputMaterial.coldUnitCost||0)*Number(b.inputMaterial.qty||0)*Number(c.weight||0)/Math.max(0.000001,an.totalCutsKg)},3);});
+          const rawInputCost=Number(b.inputMaterial.qty||0)*Number(b.inputMaterial.unitCost||0);
+          const baseOutputUnitCost=an.totalCutsKg>0?rawInputCost/an.totalCutsKg:0;
+          an.cutRows.forEach(c=>{if(c.itemId&&Number(c.weight||0)>0)push(b.date,'in',{itemId:c.itemId,wh:c.warehouseId||'wh_main',qty:Number(c.weight),unitCost:baseOutputUnitCost,coldValue:Number(b.inputMaterial.coldUnitCost||0)*Number(b.inputMaterial.qty||0)*Number(c.weight||0)/Math.max(0.000001,an.totalCutsKg)},3);});
         }else{
           const wh=b.warehouseId||'wh_main';
           if(b.sourceType==='raw_stock'&&Number(b.liveWeight||0)>0)push(b.date,'out',{itemId:'itm_live',wh,qty:Number(b.liveWeight||0)},2);
-          an.cutRows.forEach(c=>{if(c.itemId&&Number(c.weight||0)>0)push(b.date,'in',{itemId:c.itemId,wh,qty:Number(c.weight),unitCost:Number(c.unitCost||0)},3);});
+          const baseLiveCost=Number(b.liveWeight||0)*Number(b.buyPricePerKg||0);
+          an.cutRows.forEach(c=>{
+            if(!c.itemId||Number(c.weight||0)<=0)return;
+            const share=an.totalExpectedRev>0?Number(c.rev||0)/an.totalExpectedRev:(an.cutRows.length?1/an.cutRows.length:0);
+            const baseUnitCost=Number(c.weight)>0?(baseLiveCost*share)/Number(c.weight):0;
+            push(b.date,'in',{itemId:c.itemId,wh,qty:Number(c.weight),unitCost:baseUnitCost},3);
+          });
         }
       });
       state.purchaseInvoices.forEach(p=>(p.lines||[]).forEach(l=>{if(l.itemId&&Number(l.qty||0)>0)push(p.date,'in',{itemId:l.itemId,wh:l.warehouseId||p.warehouseId||'wh_main',qty:Number(l.qty),unitCost:Number(l.price||0)},1);}));
