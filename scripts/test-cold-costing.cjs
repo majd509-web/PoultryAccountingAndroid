@@ -140,7 +140,16 @@ function row(state, warehouseId) {
   let closeCold = 100;
   const context = {
     state,
+    normalizeCurrency: c => c === 'USD' ? 'USD' : 'SYP',
+    historicalAmountToSyp: (amount, currency, rate) => currency === 'USD' ? (Number(rate) > 0 ? Number(amount || 0) * Number(rate) : null) : Number(amount || 0),
+    historicalConvert: (amount, fromCurrency, fromRate, toCurrency, toRate) => {
+      if ((fromCurrency || 'SYP') === (toCurrency || 'SYP')) return Number(amount || 0);
+      if (fromCurrency === 'USD' && Number(fromRate) > 0 && toCurrency !== 'USD') return Number(amount || 0) * Number(fromRate);
+      if (fromCurrency !== 'USD' && toCurrency === 'USD' && Number(toRate) > 0) return Number(amount || 0) / Number(toRate);
+      return null;
+    },
     findAccount: id => accounts.find(account => account.id === id),
+    warnFx: () => {},
     inPeriod: () => true,
     analyzeBatch: () => ({}),
     findItem: () => null,
