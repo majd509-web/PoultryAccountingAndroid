@@ -5,11 +5,11 @@ on:
   push:
     branches:
       - windows-desktop-exe
+      - fix/cold-storage-costing-and-updater
     paths:
       - 'app/src/main/assets/index.html'
       - 'desktop/**'
       - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/windows-exe.yml'
 
 jobs:
@@ -24,12 +24,24 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Build Windows installer
+      - name: Build 32-bit and 64-bit Windows installers
         run: npm run dist:win
-      - name: Upload installer
+      - name: Verify both installer architectures
+        shell: pwsh
+        run: |
+          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.0-ia32.exe"
+          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.0-x64.exe"
+          if (-not $x86 -or -not $x64) {
+            Get-ChildItem release -ErrorAction SilentlyContinue
+            throw "Expected both ia32 and x64 installers."
+          }
+          Get-Item "release/PoultryAccounting-Setup-1.0.0-ia32.exe", "release/PoultryAccounting-Setup-1.0.0-x64.exe" | Select-Object Name, Length
+      - name: Upload both installers
         uses: actions/upload-artifact@v4
         with:
-          name: PoultryAccounting-Windows-Installer
-          path: release/*.exe
+          name: PoultryAccounting-Windows-Installers
+          path: |
+            release/PoultryAccounting-Setup-1.0.0-ia32.exe
+            release/PoultryAccounting-Setup-1.0.0-x64.exe
           if-no-files-found: error
           retention-days: 14
