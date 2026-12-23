@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { isVersionNewer, parseLocalInstaller, isValidBackupPayload, BACKUP_SYSTEM } = require('../desktop/update-utils.cjs');
+const { isVersionNewer, parseLocalInstaller, buildDeferredInstallerScript, isValidBackupPayload, BACKUP_SYSTEM } = require('../desktop/update-utils.cjs');
 
 assert.equal(isVersionNewer('1.0.1', '1.0.0'), true);
 assert.equal(isVersionNewer('1.1.0', '1.0.9'), true);
@@ -16,6 +16,11 @@ assert.deepEqual(parseLocalInstaller('PoultryAccounting-Setup-1.0.1-x64.exe', 'x
 assert.equal(parseLocalInstaller('PoultryAccounting-Setup-1.0.1-x64.exe', 'ia32', '1.0.0').ok, false);
 assert.equal(parseLocalInstaller('PoultryAccounting-Setup-1.0.0-ia32.exe', 'ia32', '1.0.0').ok, false);
 assert.equal(parseLocalInstaller('random-installer.exe', 'ia32', '1.0.0').ok, false);
+
+const deferredScript = buildDeferredInstallerScript();
+assert.match(deferredScript, /Wait-Process/);
+assert.match(deferredScript, /Start-Process -FilePath \\$InstallerPath/);
+assert.ok(deferredScript.indexOf('Wait-Process') < deferredScript.indexOf('Start-Process'));
 
 const goodBackup = JSON.stringify({ system: BACKUP_SYSTEM, version: 10, state: { accounts: [], items: [] } });
 assert.equal(isValidBackupPayload(goodBackup), true);
