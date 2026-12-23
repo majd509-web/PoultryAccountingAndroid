@@ -15,7 +15,7 @@ function isVersionNewer(candidate, current) {
 
 function parseLocalInstaller(filename, currentArch, currentVersion) {
   const base = path.basename(String(filename || ''));
-  const match = base.match(/^PoultryAccounting-Setup-(\\d+\\.\\d+\\.\\d+)-(ia32|x64)\\.exe$/i);
+  const match = base.match(/^PoultryAccounting-Setup-(\d+\.\d+\.\d+)-(ia32|x64)\.exe$/i);
   if (!match) return { ok: false, error: 'اسم الملف غير معتمد. اختر ملف PoultryAccounting-Setup الخاص بالبرنامج.' };
   const arch = match[2].toLowerCase();
   if (arch !== currentArch) return { ok: false, error: 'هذا الملف مخصص لمعمارية مختلفة. نسخة البرنامج الحالية: ' + currentArch + '، والملف: ' + arch + '.' };
