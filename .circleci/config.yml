@@ -1,4 +1,4 @@
-# Trigger a fresh Windows ia32 installer build from windows-desktop-exe.
+# Build and verify a Windows ia32 installer from windows-desktop-exe.
 version: 2.1
 
 orbs:
@@ -29,16 +29,14 @@ jobs:
           name: Build Windows installer
           command: npm run dist:win
       - run:
-          name: Verify and list installer
+          name: Verify ia32 installer
           command: |
             if (!(Test-Path "release")) { throw "Build did not create the release folder." }
-            $files = Get-ChildItem -Path "release" -Filter "*.exe" -Recurse
             Get-ChildItem -Path "release" -Recurse | Format-Table FullName, Length
-            if ($files.Count -eq 0) { throw "No EXE installer was produced in release." }
-            foreach ($file in $files) {
-              Write-Host "EXE_READY=$($file.FullName)"
-              Write-Host "EXE_SIZE_BYTES=$($file.Length)"
-            }
+            $installer = Get-ChildItem -Path "release" -Filter "PoultryAccounting-Setup-1.0.0-ia32.exe" -Recurse | Select-Object -First 1
+            if ($null -eq $installer) { throw "Expected ia32 installer was not produced." }
+            Write-Host "EXE_READY=$($installer.FullName)"
+            Write-Host "EXE_SIZE_BYTES=$($installer.Length)"
       - store_artifacts:
           path: release
           destination: windows-installer
