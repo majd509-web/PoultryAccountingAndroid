@@ -11,10 +11,11 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Switch to Windows desktop build branch
+          name: Get Windows desktop source
           command: |
             git fetch origin windows-desktop-exe
             git checkout windows-desktop-exe
+            git rev-parse --short HEAD
       - run:
           name: Check Node and npm
           command: |
@@ -26,6 +27,13 @@ jobs:
       - run:
           name: Build Windows installer
           command: npm run dist:win
+      - run:
+          name: Verify installer exists
+          command: |
+            if (!(Test-Path "release")) { throw "Build did not create the release folder." }
+            Get-ChildItem -Path "release" -Recurse | Format-Table FullName, Length
+            $installer = Get-ChildItem -Path "release" -Filter "*.exe" -Recurse | Select-Object -First 1
+            if ($null -eq $installer) { throw "No EXE installer was produced." }
       - store_artifacts:
           path: release
           destination: windows-installer
