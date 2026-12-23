@@ -1,0 +1,81 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+const start = html.indexOf('    function calcLedgerAndReports(');
+const end = html.indexOf('\n    function buildJournal', start);
+assert(start >= 0 && end > start, 'ledger function boundaries must exist');
+const source = html.slice(start, end);
+const accounts = [
+  { id: 'acc_cash', opening: 1000000, nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_cash_usd', opening: 100, nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_bank', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_rev_sales', opening: 0, nature: 'دائن', category: 'الإيرادات' },
+  { id: 'acc_inv_raw', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
+  { id: 'acc_cogs_live', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' }
+];
+const state = {
+  accounts, customers: [{ id: 'c1', opening: 0 }], suppliers: [{ id: 's1', opening: 0 }],
+  batches: [], salesInvoices: [], purchaseInvoices: [], vouchers: [],
+  currencyTransfers: [], transfers: [], coldExpenses: [], adjustments: [], items: []
+};
+const amountToSyp = (amount, currency='SYP', rate=1) => {
+  const n = Number(amount || 0);
+  if (currency === 'USD' && !(Number(rate) > 0)) return null;
+  return currency === 'USD' ? n * Number(rate) : n;
+};
+const context = {
+  state,
+  findAccount: id => accounts.find(a => a.id === id),
+  findItem: () => null,
+  findCustomer: id => state.customers.find(c => c.id === id),
+  findSupplier: id => state.suppliers.find(s => s.id === id),
+  analyzeBatch: () => ({ liveCost: 0 }),
+  calcWarehouse: () => [],
+  inPeriod: (date, from, to) => (!from || date >= from) && (!to || date <= to),
+  amountToSyp
+};
+const report = vm.runInNewContext(source + '\ncalcLedgerAndReports', context);
+
+// USD invoice, SYP receipt: the receivable is settled using the receipt's own FX,
+// while the actual SYP cashbox receives the SYP amount (not the USD invoice amount).
+state.salesInvoices.push({
+  id: 'sale-1', date: '2026-12-01', customerId: 'c1', paymentType: 'آجل (ذمم)',
+  currency: 'USD', exchangeRate: 15000, paidAmount: 1500000,
+  paidCurrency: 'SYP', paidExchangeRate: 15000, payAccount: 'acc_cash',
+  lines: [{ qty: 1, price: 100 }]
+});
+let result = report('2026-12-01', '2026-12-31');
+assert.equal(result.accBal.acc_cash, 2500000);
+assert.equal(result.accBal.acc_cash_usd, 100);
+assert.equal(result.cusMap.c1.closeBal, 0);
+assert.equal(result.accCredit.acc_rev_sales, 1500000);
+
+// SYP invoice, USD receipt: USD cash increases in USD; the remaining debt is
+// computed in SYP using the historical rate attached to the receipt.
+state.salesInvoices = [{
+  id: 'sale-2', date: '2026-12-02', customerId: 'c1', paymentType: 'آجل (ذمم)',
+  currency: 'SYP', exchangeRate: 15000, paidAmount: 40,
+  paidCurrency: 'USD', paidExchangeRate: 15000, payAccount: 'acc_cash_usd',
+  lines: [{ qty: 1, price: 900000 }]
+}];
+result = report('2026-12-01', '2026-12-31');
+assert.equal(result.accBal.acc_cash_usd, 140);
+assert.equal(result.cusMap.c1.closeBal, 300000);
+
+// USD supplier invoice paid partly in SYP: cash decreases in SYP and supplier
+// payable remains the difference in SYP-equivalent terms.
+state.salesInvoices = [];
+state.purchaseInvoices = [{
+  id: 'pur-1', date: '2026-12-03', supplierId: 's1', paymentType: 'آجل (ذمم)',
+  currency: 'USD', exchangeRate: 15000, paidAmount: 300000,
+  paidCurrency: 'SYP', paidExchangeRate: 15000, payAccount: 'acc_cash',
+  targetAccountId: 'acc_inv_raw', lines: [{ itemId: 'itm_x', qty: 1, price: 100 }]
+}];
+result = report('2026-12-01', '2026-12-31');
+assert.equal(result.accBal.acc_cash, 700000);
+assert.equal(result.supMap.s1.closeBal, 1200000);
+assert.equal(result.accDebit.acc_inv_raw, 1500000);
+
+console.log('Passed multi-currency invoice/payment ledger tests.');
