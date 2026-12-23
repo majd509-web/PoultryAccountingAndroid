@@ -115,7 +115,7 @@ function row(state, warehouseId) {
 // Report integration: the cash payment is booked once and only released cooling enters COGS.
 {
   const reportStart = html.indexOf('    function calcLedgerAndReports(');
-  const reportEnd = html.indexOf('\\n    function buildJournal', reportStart);
+  const reportEnd = html.indexOf('\n    function buildJournal', reportStart);
   assert(reportStart >= 0 && reportEnd > reportStart, 'report function boundaries must exist');
   const reportSource = html.slice(reportStart, reportEnd);
   const accounts = [
@@ -139,7 +139,7 @@ function row(state, warehouseId) {
     findItem: () => null,
     calcWarehouse: () => [{ openColdValue: 0, coldStockValue: closeCold, openValue: 0, stockValue: 0 }]
   };
-  const report = vm.runInNewContext(reportSource + '\\ncalcLedgerAndReports', context);
+  const report = vm.runInNewContext(reportSource + '\ncalcLedgerAndReports', context);
   let result = report('2026-01-01', '2026-01-31');
   assert.equal(result.cashBal, 900);
   assert.equal(result.accBal.acc_inv_cold, 100);
