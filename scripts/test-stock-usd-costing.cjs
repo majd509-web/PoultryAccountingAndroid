@@ -15,7 +15,7 @@ const state = {
     inputMaterial: { itemId: 'raw', warehouseId: 'wh_main', qty: 10, unitCost: 15000, usdUnitCost: 1 }, outputs: [] }],
   purchaseInvoices: [{ id: 'purchase1', date: '2026-12-11', currency: 'USD', exchangeRate: 15000,
     lines: [{ itemId: 'purchased', qty: 2, price: 5, warehouseId: 'wh_main' }] }],
-  salesInvoices: [], adjustments: [], transfers: [{ id: 'tr1', date: '2026-12-12', fromWarehouseId: 'wh_main', toWarehouseId: 'wh2', coldStorageCost: 2, coldStorageCostSyp: 30000, transferCostCurrency: 'USD', transferCostExchangeRate: 15000, lines: [{ itemId: 'purchased', qty: 1 }] }], coldExpenses: []
+  salesInvoices: [], adjustments: [], transfers: [{ id: 'tr1', date: '2026-12-12', fromWarehouseId: 'wh_main', toWarehouseId: 'wh2', coldStorageCost: 2, transferCostCurrency: 'USD', transferCostExchangeRate: 15000, lines: [{ itemId: 'purchased', qty: 1 }] }], coldExpenses: []
 };
 const findItem = id => state.items.find(x => x.id === id);
 const warehouseList = () => [{ id: 'wh_main', name: 'الرئيسي' }, { id: 'wh2', name: 'البراد' }];
