@@ -187,6 +187,15 @@ function row(state, warehouseId) {
   };
   const context = {
     state,
+    normalizeCurrency: c => c === 'USD' ? 'USD' : 'SYP',
+    historicalAmountToSyp: (amount, currency, rate) => currency === 'USD' ? (Number(rate) > 0 ? Number(amount || 0) * Number(rate) : null) : Number(amount || 0),
+    historicalConvert: (amount, fromCurrency, fromRate, toCurrency, toRate) => {
+      if ((fromCurrency || 'SYP') === (toCurrency || 'SYP')) return Number(amount || 0);
+      if (fromCurrency === 'USD' && Number(fromRate) > 0 && toCurrency !== 'USD') return Number(amount || 0) * Number(fromRate);
+      if (fromCurrency !== 'USD' && toCurrency === 'USD' && Number(toRate) > 0) return Number(amount || 0) / Number(toRate);
+      return null;
+    },
+    warnFx: () => {},
     findAccount: id => accounts.find(account => account.id === id),
     inPeriod: () => true,
     analyzeBatch: () => ({ liveCost: 0, totalCost: 125 }),
