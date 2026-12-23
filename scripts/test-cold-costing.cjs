@@ -116,7 +116,7 @@ function row(state, warehouseId) {
 // Financial posting: pay once, capitalize cooling, and expense only the released share.
 {
   assert(html.includes("applyAcc(e.payAccountId||'acc_cash',-amount,e.date)"), 'cooling payment must reduce the selected cash/bank account once');
-  assert(html.includes("applyAcc('acc_inv_cold',amount,e.date)"), 'cooling cost must initially be capitalized');
+  assert(html.includes("applyAcc('acc_inv_cold',amountSyp,e.date)"), 'cooling cost must initially be capitalized in the base currency');
   assert(html.includes("const cogs = openInvVal + periodPurchases + periodBatchRaw + periodColdReleased - closeInvVal;"), 'COGS must include only cooling cost released from stock');
 }
 // Report integration: the cash payment is booked once and only released cooling enters COGS.
