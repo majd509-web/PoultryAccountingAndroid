@@ -25,8 +25,16 @@ const amountToSyp = (amount, currency='SYP', rate=1) => {
   if (currency === 'USD' && !(Number(rate) > 0)) return null;
   return currency === 'USD' ? n * Number(rate) : n;
 };
+const normalizeCurrency = currency => currency === 'USD' ? 'USD' : 'SYP';
+const historicalAmountToSyp = (amount, currency, rate) => {
+  const n = Number(amount || 0);
+  if (normalizeCurrency(currency) === 'SYP') return n;
+  return Number(rate) > 0 ? n * Number(rate) : null;
+};
 const context = {
   state,
+  normalizeCurrency,
+  historicalAmountToSyp,
   findAccount: id => accounts.find(a => a.id === id),
   findItem: () => null,
   findCustomer: id => state.customers.find(c => c.id === id),
@@ -51,6 +59,7 @@ assert.equal(result.accBal.acc_cash, 2500000);
 assert.equal(result.accBal.acc_cash_usd, 100);
 assert.equal(result.cusMap.c1.closeBal, 0);
 assert.equal(result.accCredit.acc_rev_sales, 1500000);
+assert.equal(result.fxWarnings.length, 0);
 
 // SYP invoice, USD receipt: USD cash increases in USD; the remaining debt is
 // computed in SYP using the historical rate attached to the receipt.
@@ -79,3 +88,13 @@ assert.equal(result.supMap.s1.closeBal, 1200000);
 assert.equal(result.accDebit.acc_inv_raw, 1500000);
 
 console.log('Passed multi-currency invoice/payment ledger tests.');
+
+state.salesInvoices = [{
+  id: 'legacy-usd', date: '2026-12-04', customerId: 'c1', paymentType: 'آجل (ذمم)',
+  currency: 'USD', paidAmount: 0, paidCurrency: 'USD',
+  lines: [{ qty: 1, price: 25 }]
+}];
+state.purchaseInvoices = [];
+result = report('2026-12-01', '2026-12-31');
+assert.ok(result.fxWarnings.some(w => w.kind === 'فاتورة مبيع' && w.id === 'legacy-usd'),
+  'legacy USD invoice without historical FX must be flagged');
