@@ -23,7 +23,12 @@ android {
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.stable
+            // Use the stable key when it is supplied by CI; otherwise use
+            // Android's default debug key so a test APK can still be built.
+            if (file("$rootDir/app/release.keystore").exists() &&
+                System.getenv("ANDROID_KEYSTORE_PASSWORD")) {
+                signingConfig signingConfigs.stable
+            }
         }
     }
 }

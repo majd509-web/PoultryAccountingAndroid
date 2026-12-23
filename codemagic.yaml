@@ -1,0 +1,17 @@
+workflows:
+  poultry-android-debug:
+    name: Poultry Accounting Android APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      vars:
+        ANDROID_SDK_ROOT: /usr/local/share/android-sdk
+    scripts:
+      - name: Configure Android SDK
+        script: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+      - name: Build installable debug APK
+        script: gradle --no-daemon assembleDebug
+      - name: Verify APK exists
+        script: test -s app/build/outputs/apk/debug/app-debug.apk
+    artifacts:
+      - app/build/outputs/apk/debug/app-debug.apk

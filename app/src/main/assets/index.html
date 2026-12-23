@@ -33,6 +33,27 @@
       --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
 
+    .account-tree-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px}
+    .account-tree-toolbar input{flex:1;min-width:190px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+    .account-tree-head,.account-tree-leaf,.account-tree-parent{display:grid;grid-template-columns:minmax(230px,2fr) minmax(75px,.6fr) minmax(110px,.8fr) minmax(110px,.8fr) minmax(110px,.8fr);gap:10px;align-items:center}
+    .account-tree-head{padding:10px 12px;background:#eef2f7;color:#475569;font-size:.78rem;font-weight:800;border-radius:8px}
+    .account-tree-group{border-bottom:1px solid #e2e8f0}
+    .account-tree-parent{list-style:none;cursor:pointer;padding:12px;background:#f8fafc;font-size:.83rem}
+    .account-tree-parent::-webkit-details-marker{display:none}
+    .account-tree-name{display:flex;align-items:center;gap:8px;min-width:0}
+    .account-tree-name strong{overflow-wrap:anywhere}
+    .account-tree-name small{color:#64748b;font-size:.7rem}
+    .tree-caret{display:inline-block;transition:transform .15s;color:#64748b}
+    .account-tree-group[open] .tree-caret{transform:rotate(90deg)}
+    .tree-folder{font-size:1rem}.tree-branch{color:#94a3b8;font-family:monospace}.tree-file{font-size:.85rem}
+    .account-code{font-variant-numeric:tabular-nums;color:#64748b;min-width:34px}
+    .account-tree-leaf{display:grid;grid-template-columns:minmax(230px,2fr) minmax(75px,.6fr) minmax(110px,.8fr) minmax(110px,.8fr) minmax(110px,.8fr);gap:10px;align-items:center;padding:10px 12px 10px 28px;border-top:1px solid #f1f5f9;font-size:.8rem}
+    .account-tree-leaf:hover{background:#fffbeb}.account-tree-actions{display:flex;gap:4px;flex-wrap:wrap}
+    @media(max-width:720px){.account-tree-head{display:none}.account-tree-parent,.account-tree-leaf{grid-template-columns:minmax(0,1fr) auto;gap:5px}.account-tree-parent>span:nth-child(2),.account-tree-parent>span:nth-child(3),.account-tree-leaf>span:nth-child(2),.account-tree-leaf>span:nth-child(3){display:none}.account-tree-leaf>span:nth-child(4){grid-column:2;grid-row:1}.account-tree-leaf>span:nth-child(5){grid-column:1/-1}.account-tree-leaf{padding-right:22px}}
+    .simple-mode .advanced-field { display:none !important; }
+    .simple-mode .home-section-links, .simple-mode .quick-action.qa-transfer, .simple-mode .quick-action.qa-reports { display:none !important; }
+    .simple-mode .advanced-nav-note { display:none !important; }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -968,7 +989,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           { id: 'acc_cogs_cold', code: '502', name: 'تكلفة التبريد المحملة على المبيعات', category: 'تكلفة المبيعات', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_cap', code: '301', name: 'رأس المال', category: 'حقوق الملكية', costCenter: 'الإدارة والمحل', nature: 'دائن', opening: 0 },
           { id: 'acc_rev_sales', code: '401', name: 'إيرادات مبيعات الفروج والقطع', category: 'الإيرادات', costCenter: 'المبيعات والتوزيع', nature: 'دائن', opening: 0 },
-          { id: 'acc_cogs_live', code: '501', name: 'مشتريات الفروج الحي والني', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
+          { id: 'acc_cogs_live', code: '501', name: 'تكلفة المواد الخام المستهلكة', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_wages', code: '601', name: 'رواتب وأجور العمال', category: 'المصاريف التشغيلية', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_maint', code: '611', name: 'صيانة الآلات والبرادات', category: 'المصاريف والصيانة', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 }
         ],
@@ -1003,7 +1024,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           { id: 'acc_cap', code: '301', name: 'رأس المال', category: 'حقوق الملكية', costCenter: 'الإدارة والمحل', nature: 'دائن', opening: 66950000 },
           { id: 'acc_rev_sales', code: '401', name: 'إيرادات مبيعات الفروج والقطع', category: 'الإيرادات', costCenter: 'المبيعات والتوزيع', nature: 'دائن', opening: 0 },
           { id: 'acc_rev_byprod', code: '402', name: 'إيرادات بيع الريش والمخلفات', category: 'الإيرادات', costCenter: 'الذبح والتقطيع', nature: 'دائن', opening: 0 },
-          { id: 'acc_cogs_live', code: '501', name: 'مشتريات الفروج الحي والني', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
+          { id: 'acc_cogs_live', code: '501', name: 'تكلفة المواد الخام المستهلكة', category: 'تكلفة المبيعات', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_wages', code: '601', name: 'رواتب وأجور عمال التقطيع', category: 'المصاريف التشغيلية', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_pack', code: '602', name: 'أكياس تغليف وصحون وثلج', category: 'المصاريف التشغيلية', costCenter: 'المستودع والبراد', nature: 'مدين', opening: 0 },
           { id: 'acc_exp_spice', code: '603', name: 'بهارات وتتبيلات الشاورما والشيش', category: 'المصاريف التشغيلية', costCenter: 'الذبح والتقطيع', nature: 'مدين', opening: 0 },
@@ -1090,7 +1111,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
             invNo: 'P-2001',
             date: isoDate(-2),
             supplierId: 'sup_1',
-            targetAccountId: 'acc_cogs_live',
+            targetAccountId: 'acc_inv_raw',
             paymentType: 'آجل (ذمم)',
             payAccount: 'acc_cash',
             paidAmount: 2500000,
@@ -1159,9 +1180,18 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     // ترحيل تسمية الحساب والصنف في البيانات القديمة دون حذف أي رصيد أو حركة.
     const inventoryAccount = state.accounts.find(a=>a.id==='acc_inv_raw');
     if(inventoryAccount) inventoryAccount.name='مخزون البضاعة';
+    const rawCostAccount = state.accounts.find(a=>a.id==='acc_cogs_live');
+    if(rawCostAccount) rawCostAccount.name='تكلفة المواد الخام المستهلكة';
     const rawChickenItem = state.items.find(i=>i.id==='itm_live');
     if(rawChickenItem){rawChickenItem.name='فروج ني';rawChickenItem.category='مادة خام';}
+    // ترحيل فواتير شراء المواد المخزنية القديمة من حساب التكلفة إلى حساب المخزون.
+    // حساب تكلفة المواد الخام يبقى مخصصاً لإثبات تكلفة المادة عند استهلاكها في التقطيع.
+    (state.purchaseInvoices||[]).forEach(inv=>{
+      const hasStockLines=Array.isArray(inv.lines)&&inv.lines.length>0&&inv.lines.every(line=>line.itemId&&state.items.some(item=>item.id===line.itemId));
+      if(hasStockLines&&inv.targetAccountId==='acc_cogs_live') inv.targetAccountId='acc_inv_raw';
+    });
     let activeTab = 'dashboard';
+    let simpleMode = localStorage.getItem('poultry_simple_mode') !== 'false';
     let dateFrom = isoDate(-30);
     let dateTo = isoDate(0);
     let stmtKind = 'customer'; // customer | supplier | account
@@ -1532,7 +1562,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           ref: b.batchNo,
           kind: 'ذبح وتقطيع',
           party: b.notes || 'وجبة ذبح وتقطيع',
-          summary: `حي ${fmtDec(b.liveWeight, 1)} كغ → قطع ${fmtDec(an.totalCutsKg, 1)} كغ (تصافي ${fmtDec(an.yieldPct)}%)`,
+          summary: b.inputMaterial ? `${findItem(b.inputMaterial.itemId)?.name || 'مادة خام'} ${fmtDec(b.inputMaterial.qty, 1)} كغ → نواتج ${fmtDec(an.totalCutsKg, 1)} كغ (تصافي ${fmtDec(an.yieldPct)}%)` : `حي ${fmtDec(b.liveWeight, 1)} كغ → قطع ${fmtDec(an.totalCutsKg, 1)} كغ (تصافي ${fmtDec(an.yieldPct)}%)`,
           debit: an.totalCost,
           credit: an.totalExpectedRev
         });
@@ -1616,11 +1646,12 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       nav.innerHTML = `
         <div class="sidebar-heading"><span class="sidebar-mark">✦</span><div><b>لوحة الإدارة</b><small>التنقل الرئيسي</small></div></div>
         <div class="sidebar-group-label">القائمة الرئيسية</div>
-      ` + TABS.map(t => `
+      ` + TABS.filter(t => !simpleMode || !['statements','finals','guide'].includes(t.id)).map(t => `
         <button type="button" class="nav-btn ${activeTab === t.id ? 'active' : ''}" onclick="setTab('${t.id}')">
           <span class="nav-label">${t.label}</span><span class="nav-chevron">‹</span>
         </button>
       `).join('') + `
+        <button type="button" class="nav-btn simple-mode-toggle" onclick="toggleSimpleMode()">${simpleMode ? '⚙️ عرض الأقسام المتقدمة' : '✨ العودة للواجهة المبسطة'}</button>
         <div class="sidebar-footer"><span class="sidebar-live"></span> النظام يعمل · الحفظ التلقائي</div>
       `;
     }
@@ -1636,6 +1667,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(trigger)trigger.setAttribute('aria-expanded',open?'true':'false');
       document.body.classList.toggle('menu-open',open);
     }
+
+    function toggleSimpleMode(){simpleMode=!simpleMode;localStorage.setItem('poultry_simple_mode',String(simpleMode));renderApp();}
 
     function setTab(id) {
       activeTab = id;
@@ -1823,51 +1856,49 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       `;
     }
 
+    function filterAccountTree(query) {
+      const q=String(query||'').trim().toLowerCase();
+      document.querySelectorAll('.account-tree-group').forEach(group=>{
+        let visible=0;
+        group.querySelectorAll('.account-tree-leaf').forEach(row=>{const match=!q||row.dataset.search.includes(q);row.style.display=match?'':'none';if(match)visible++;});
+        group.style.display=visible?'':'none';
+        if(q&&visible){group.open=true;group.querySelectorAll('details.account-tree-node').forEach(node=>node.open=true);}
+      });
+    }
+    function toggleAccountTree(expand) {document.querySelectorAll('.account-tree-group,details.account-tree-node').forEach(node=>node.open=!!expand);}
     function viewAccounts(rep) {
+      const groups=[...new Set(state.accounts.map(a=>a.category||'حسابات أخرى'))].sort((a,b)=>a.localeCompare(b,'ar'));
+      const childrenOf=id=>state.accounts.filter(a=>(a.parentId||'')===(id||''));
+      const renderNode=(account,depth=0)=>{
+        const kids=childrenOf(account.id).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true}));
+        const bal=Number(rep.accBal[account.id]??account.opening??0),searchable=(String(account.code)+' '+account.name+' '+account.category).toLowerCase();
+        const row=`<div class="account-tree-leaf" data-search="${esc(searchable)}" style="padding-right:${14+depth*22}px">
+          <span class="account-tree-name"><span class="tree-branch">${depth?'└─':'•'}</span><span class="tree-file">📄</span><span class="account-code">${esc(account.code)}</span><strong>${esc(account.name)}</strong></span>
+          <span>${esc(account.nature||'—')}</span><span class="num">${fmtNum(account.opening)}</span><span class="num ${bal>=0?'pos':'neg'}">${fmtNum(bal)}</span>
+          <span class="account-tree-actions"><button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModal('${account.id}')">تعديل</button><button type="button" class="btn btn-danger btn-xs" onclick="deleteAccount('${account.id}')">حذف</button><button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModalForParent('${account.id}')">+ فرعي</button></span>
+        </div>`;
+        if(!kids.length)return row;
+        return `<details class="account-tree-node" open><summary class="account-tree-node-summary">${row}</summary><div class="account-tree-children">${kids.map(child=>renderNode(child,depth+1)).join('')}</div></details>`;
+      };
       return `
-        <div class="panel">
-          <div class="panel-head">
-            <div class="panel-title">🌳 شجرة الحسابات (أصول • سلف عمال • مصاريف • إيرادات)</div>
-            <button type="button" class="btn btn-emerald" onclick="openAccountModal()">+ إضافة حساب / سلفة عامل / أصل</button>
+        <div class="panel account-tree-panel">
+          <div class="panel-head"><div><div class="panel-title">🌳 شجرة الحسابات</div><small style="color:#64748b">حسابات رئيسية وفرعية • دليل حسابات هرمي</small></div><button type="button" class="btn btn-emerald" onclick="openAccountModal()">+ إضافة حساب رئيسي</button></div>
+          <div class="account-tree-toolbar no-print"><input type="search" placeholder="ابحث برمز الحساب أو اسمه..." oninput="filterAccountTree(this.value)" /><button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(true)">فتح الكل</button><button type="button" class="btn btn-ghost btn-xs" onclick="toggleAccountTree(false)">طي الكل</button></div>
+          <div class="account-tree-head"><span>رمز الحساب / اسم الحساب</span><span>الطبيعة</span><span>الرصيد الافتتاحي</span><span>الرصيد الحالي</span><span>إجراءات</span></div>
+          <div class="account-tree">
+            ${groups.map(category=>{
+              const roots=state.accounts.filter(a=>(a.category||'حسابات أخرى')===category&&!a.parentId).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true}));
+              const members=state.accounts.filter(a=>(a.category||'حسابات أخرى')===category);
+              const opening=members.reduce((n,a)=>n+Number(a.opening||0),0),balance=members.reduce((n,a)=>n+Number(rep.accBal[a.id]??a.opening??0),0);
+              return `<details class="account-tree-group" open><summary class="account-tree-parent"><span class="account-tree-name"><span class="tree-caret">▸</span><span class="tree-folder">📂</span><strong>${esc(category)}</strong><small>${members.length} حساب</small></span><span>مجموعة</span><span class="num">${fmtNum(opening)}</span><span class="num ${balance>=0?'pos':'neg'}">${fmtNum(balance)}</span><span></span></summary>${roots.map(root=>renderNode(root)).join('')}</details>`;
+            }).join('')}
           </div>
-          <div class="tbl-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>الرمز</th>
-                  <th>اسم الحساب</th>
-                  <th>التصنيف</th>
-                  <th>مركز الكلفة</th>
-                  <th>الطبيعة</th>
-                  <th>الرصيد الافتتاحي</th>
-                  <th>الرصيد الحالي</th>
-                  <th>إجراءات</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${state.accounts.map(a => {
-                  const bal = rep.accBal[a.id] ?? a.opening;
-                  return `
-                    <tr>
-                      <td><span class="pill pill-gray">${esc(a.code)}</span></td>
-                      <td><strong>${esc(a.name)}</strong></td>
-                      <td><span class="pill pill-violet">${esc(a.category)}</span></td>
-                      <td>${esc(a.costCenter)}</td>
-                      <td>${esc(a.nature)}</td>
-                      <td class="num">${fmtNum(a.opening)}</td>
-                      <td class="num ${bal >= 0 ? 'pos' : 'neg'}">${fmtNum(bal)}</td>
-                      <td style="white-space:nowrap;">
-                        <button type="button" class="btn btn-ghost btn-xs" onclick="openAccountModal('${a.id}')">تعديل</button>
-                        <button type="button" class="btn btn-danger btn-xs" onclick="deleteAccount('${a.id}')">حذف</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
+        </div>`;
+    }
+    function openAccountModalForParent(parentId) {
+      openAccountModal();
+      const select=document.getElementById('f-acc-parent');
+      if(select){select.value=parentId;const parent=findAccount(parentId);if(parent)document.getElementById('f-acc-cat').value=parent.category;}
     }
 
     function viewItems(rep) {
@@ -2887,79 +2918,42 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     }
 
     // --- شجرة الحسابات (إضافة / تعديل / حذف) ---
-    function openAccountModal(editId = null) {
-      const acc = editId ? findAccount(editId) : null;
-      const nextCode = String(101 + state.accounts.length);
-      const cats = [
-        'الأصول المتداولة', 'سلف العمال', 'الأصول الثابتة', 'الخصوم المتداولة',
-        'حقوق الملكية', 'الإيرادات', 'تكلفة المبيعات', 'المصاريف التشغيلية',
-        'المصاريف والصيانة', 'المصاريف العمومية'
-      ];
-      const ccs = ['الذبح والتقطيع', 'المستودع والبراد', 'المبيعات والتوزيع', 'الإدارة والمحل'];
-
-      openModal(
-        acc ? 'تعديل حساب في الشجرة' : 'إضافة حساب / سلفة عامل / أصل جديد',
-        `
-          <div class="form-2col">
-            <div class="field"><label>رمز الحساب</label><input id="f-acc-code" value="${esc(acc ? acc.code : nextCode)}" /></div>
-            <div class="field"><label>اسم الحساب</label><input id="f-acc-name" value="${esc(acc ? acc.name : '')}" placeholder="مثلاً: سلفة العامل سامر" /></div>
-            <div class="field">
-              <label>التصنيف</label>
-              <select id="f-acc-cat">
-                ${cats.map(c => `<option value="${c}" ${acc && acc.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label>مركز الكلفة</label>
-              <select id="f-acc-cc">
-                ${ccs.map(c => `<option value="${c}" ${acc && acc.costCenter === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-            </div>
-            <div class="field">
-              <label>الطبيعة</label>
-              <select id="f-acc-nat">
-                <option value="مدين" ${!acc || acc.nature === 'مدين' ? 'selected' : ''}>مدين</option>
-                <option value="دائن" ${acc && acc.nature === 'دائن' ? 'selected' : ''}>دائن</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>الرصيد الافتتاحي</label>
-              <input id="f-acc-open" type="number" value="${acc ? Number(acc.opening || 0) : 0}" />
-            </div>
-          </div>
-        `,
-        `
-          <button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button>
-          <button type="button" class="btn btn-emerald" onclick="saveAccount('${editId || ''}')">حفظ الحساب</button>
-        `
-      );
+    function accountDescendants(id, seen=new Set()) {
+      state.accounts.filter(a=>a.parentId===id&&!seen.has(a.id)).forEach(a=>{seen.add(a.id);accountDescendants(a.id,seen);});
+      return seen;
     }
-
+    function openAccountModal(editId = null) {
+      const acc=editId?findAccount(editId):null,nextCode=String(101+state.accounts.length);
+      const cats=['الأصول المتداولة','سلف العمال','الأصول الثابتة','الخصوم المتداولة','حقوق الملكية','الإيرادات','تكلفة المبيعات','المصاريف التشغيلية','المصاريف والصيانة','المصاريف العمومية'];
+      const ccs=['الذبح والتقطيع','المستودع والبراد','المبيعات والتوزيع','الإدارة والمحل'];
+      const blocked=editId?accountDescendants(editId):new Set();
+      const parentOpts=state.accounts.filter(a=>a.id!==editId&&!blocked.has(a.id)).sort((a,b)=>String(a.code).localeCompare(String(b.code),'en',{numeric:true})).map(a=>`<option value="${a.id}" ${acc&&acc.parentId===a.id?'selected':''}>${esc(a.code)} - ${esc(a.name)}</option>`).join('');
+      openModal(acc?'تعديل حساب في الشجرة':'إضافة حساب / حساب فرعي جديد',`
+        <div class="form-2col">
+          <div class="field"><label>رمز الحساب</label><input id="f-acc-code" value="${esc(acc?acc.code:nextCode)}" /></div>
+          <div class="field"><label>اسم الحساب</label><input id="f-acc-name" value="${esc(acc?acc.name:'')}" placeholder="اسم الحساب" /></div>
+          <div class="field" style="grid-column:1/-1"><label>الحساب الأب (اختياري)</label><select id="f-acc-parent"><option value="">حساب رئيسي ضمن التصنيف</option>${parentOpts}</select><small style="color:#64748b">اختر حساباً أباً لإنشاء حساب فرعي تحته، أو اتركه فارغاً لإنشاء حساب رئيسي.</small></div>
+          <div class="field"><label>التصنيف</label><select id="f-acc-cat">${cats.map(c=>`<option value="${c}" ${acc&&acc.category===c?'selected':''}>${c}</option>`).join('')}</select></div>
+          <div class="field"><label>مركز الكلفة</label><select id="f-acc-cc">${ccs.map(c=>`<option value="${c}" ${acc&&acc.costCenter===c?'selected':''}>${c}</option>`).join('')}</select></div>
+          <div class="field"><label>الطبيعة</label><select id="f-acc-nat"><option value="مدين" ${!acc||acc.nature==='مدين'?'selected':''}>مدين</option><option value="دائن" ${acc&&acc.nature==='دائن'?'selected':''}>دائن</option></select></div>
+          <div class="field"><label>الرصيد الافتتاحي</label><input id="f-acc-open" type="number" value="${acc?Number(acc.opening||0):0}" /></div>
+        </div>`,
+        `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-emerald" onclick="saveAccount('${editId||''}')">حفظ الحساب</button>`);
+    }
     function saveAccount(editId) {
-      const name = document.getElementById('f-acc-name').value.trim();
-      if (!name) return showToast('يرجى إدخال اسم الحساب', true);
-      const obj = {
-        id: editId || ('acc_' + Date.now()),
-        code: document.getElementById('f-acc-code').value.trim() || '999',
-        name,
-        category: document.getElementById('f-acc-cat').value,
-        costCenter: document.getElementById('f-acc-cc').value,
-        nature: document.getElementById('f-acc-nat').value,
-        opening: Number(document.getElementById('f-acc-open').value || 0)
-      };
-      if (editId) {
-        state.accounts = state.accounts.map(a => a.id === editId ? obj : a);
-        showToast('تم تعديل الحساب بنجاح');
-      } else {
-        state.accounts.push(obj);
-        showToast('تمت إضافة الحساب للشجرة بنجاح');
-      }
-      persistState();
-      closeModal();
-      renderApp();
+      const name=document.getElementById('f-acc-name').value.trim();
+      if(!name)return showToast('يرجى إدخال اسم الحساب',true);
+      const parentId=document.getElementById('f-acc-parent').value||'',parent=parentId?findAccount(parentId):null;
+      if(parentId&&!parent)return showToast('الحساب الأب غير موجود',true);
+      if(editId&&(parentId===editId||accountDescendants(editId).has(parentId)))return showToast('لا يمكن وضع الحساب تحت نفسه أو تحت أحد حساباته الفرعية',true);
+      const obj={id:editId||('acc_'+Date.now()),code:document.getElementById('f-acc-code').value.trim()||'999',name,parentId,category:parent?parent.category:document.getElementById('f-acc-cat').value,costCenter:document.getElementById('f-acc-cc').value,nature:document.getElementById('f-acc-nat').value,opening:Number(document.getElementById('f-acc-open').value||0)};
+      if(editId){state.accounts=state.accounts.map(a=>a.id===editId?obj:a);showToast('تم تعديل الحساب بنجاح');}
+      else{state.accounts.push(obj);showToast('تمت إضافة الحساب للشجرة بنجاح');}
+      persistState();closeModal();renderApp();
     }
 
     function deleteAccount(id) {
+      if(state.accounts.some(a=>a.parentId===id)) return showToast('لا يمكن حذف حساب له حسابات فرعية؛ انقل الحسابات الفرعية أولاً',true);
       if (['acc_cash', 'acc_bank', 'acc_cap', 'acc_rev_sales', 'acc_cogs_live'].includes(id)) {
         return showToast('لا يمكن حذف الحسابات المحاسبية الأساسية للنظام', true);
       }
@@ -3152,14 +3146,14 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       openModal(b?'تعديل تحويل مخزون':'ذبح وتقطيع / تحويل مخزون',
         '<div class="callout">اختر المادة الخام والمستودع والكمية، ثم أضف النواتج وحدد مستودع كل صنف. العملية تحويل داخلي ولا تنشئ فاتورة مورد أو ذمة جديدة. كلفة المادة تُحسب من متوسط كلفتها في المستودع، والمصاريف تُضاف إلى كلفة النواتج.</div>'+
         '<div class="form-2col">'+
-        '<div class="field"><label>رقم العملية</label><input id="f-bat-no" value="'+esc(b?b.batchNo:'T-'+(101+state.batches.length))+'"></div>'+
-        '<div class="field"><label>التاريخ</label><input id="f-bat-date" type="date" value="'+esc(b?b.date:isoDate(0))+'"></div>'+
+        '<div class="field advanced-field"><label>رقم العملية</label><input id="f-bat-no" value="'+esc(b?b.batchNo:'T-'+(101+state.batches.length))+'"></div>'+
+        '<div class="field advanced-field"><label>التاريخ</label><input id="f-bat-date" type="date" value="'+esc(b?b.date:isoDate(0))+'"></div>'+
         '<div class="field"><label>المادة الخام</label><select id="f-bat-input-item" onchange="refreshBatchInputCost()">'+itemOptions+'</select></div>'+
-        '<div class="field"><label>مستودع المادة الخام</label><select id="f-bat-input-wh" onchange="refreshBatchInputCost()">'+whOptions+'</select></div>'+
+        '<div class="field advanced-field"><label>مستودع المادة الخام</label><select id="f-bat-input-wh" onchange="refreshBatchInputCost()">'+whOptions+'</select></div>'+
         '<div class="field"><label>الكمية المستهلكة</label><input id="f-bat-input-qty" type="number" step="0.001" value="'+Number(input.qty||0)+'"></div>'+
-        '<div class="field"><label>كلفة الوحدة</label><input id="f-bat-input-cost" type="number" readonly value="0"></div>'+
+        '<div class="field advanced-field"><label>كلفة الوحدة</label><input id="f-bat-input-cost" type="number" readonly value="0"></div>'+
         '<div class="field"><label>مصاريف الذبح / التقطيع</label><input id="f-bat-exp" type="number" min="0" value="'+Number(b?.directExpenses||0)+'"></div>'+
-        '<div class="field"><label>ملاحظات</label><input id="f-bat-notes" value="'+esc(b?b.notes:'')+'"></div></div>'+
+        '<div class="field advanced-field"><label>ملاحظات</label><input id="f-bat-notes" value="'+esc(b?b.notes:'')+'"></div></div>'+
         '<div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0"><strong>الأصناف الناتجة ومستودعاتها</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addBatchOutputRow()">+ إضافة صنف</button></div>'+
         '<div id="f-bat-output-rows" style="display:flex;flex-direction:column;gap:8px">'+rows+'</div>'+
         '<div class="callout">التكلفة الإجمالية = كلفة الخام المستهلك + المصاريف. توزع على النواتج بحسب الوزن، وأي فاقد يتحمل ضمن كلفة النواتج.</div>',
@@ -3174,7 +3168,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const whOpts=warehouseList().map(w=>'<option value="'+esc(w.id)+'" '+(w.id===(warehouseId||'wh_main')?'selected':'')+'>'+esc(w.name)+'</option>').join('');
       return '<div class="form-2col f-bat-output-row" style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">'+
         '<div class="field"><label>الصنف الناتج</label><select class="bat-out-item">'+itemOpts+'</select></div>'+
-        '<div class="field"><label>مستودع الناتج</label><select class="bat-out-wh">'+whOpts+'</select></div>'+
+        '<div class="field advanced-field"><label>مستودع الناتج</label><select class="bat-out-wh">'+whOpts+'</select></div>'+
         '<div class="field"><label>الكمية</label><input class="bat-out-qty" type="number" min="0" step="0.001" value="'+Number(qty||0)+'"></div>'+
         '<div class="field"><label>سعر البيع التقديري</label><input class="bat-out-price" type="number" min="0" value="'+Number(sellPrice||0)+'"></div>'+
         '<button type="button" class="btn btn-danger btn-xs" onclick="this.closest(\'.f-bat-output-row\').remove()">حذف السطر</button></div>';
@@ -3231,13 +3225,13 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const lines = (s && Array.isArray(s.lines) && s.lines.length) ? s.lines : [{ itemId: state.items[0]?.id || '', qty: 1, price: state.items[0]?.wholesale || 0, warehouseId:'wh_main' }];
       openModal(s ? 'تعديل فاتورة مبيع' : 'فاتورة مبيع جديدة', `
         <div class="form-2col invoice-head">
-          <div class="field"><label>رقم الفاتورة</label><input id="f-sal-no" value="${esc(s ? s.invNo : nextNo)}"></div>
-          <div class="field"><label>التاريخ</label><input id="f-sal-date" type="date" value="${esc(s ? s.date : isoDate(0))}"></div>
+          <div class="field advanced-field"><label>رقم الفاتورة</label><input id="f-sal-no" value="${esc(s ? s.invNo : nextNo)}"></div>
+          <div class="field advanced-field"><label>التاريخ</label><input id="f-sal-date" type="date" value="${esc(s ? s.date : isoDate(0))}"></div>
           <div class="field"><label>الزبون</label><select id="f-sal-cus">${cusOpts}</select></div>
           <div class="field"><label>طريقة الدفع</label><select id="f-sal-type"><option value="نقدي" ${!s || s.paymentType==='نقدي'?'selected':''}>نقدي</option><option value="آجل (ذمم)" ${s && s.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option></select></div>
-          <div class="field"><label>حساب القبض</label><select id="f-sal-box">${boxOpts}</select></div>
+          <div class="field advanced-field"><label>حساب القبض</label><select id="f-sal-box">${boxOpts}</select></div>
           <div class="field"><label>المدفوع الآن</label><input id="f-sal-paid" type="number" value="${s?Number(s.paidAmount||0):0}"></div>
-          <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-sal-notes" value="${esc(s?s.notes:'')}"></div>
+          <div class="field advanced-field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-sal-notes" value="${esc(s?s.notes:'')}"></div>
         </div>
         <div class="invoice-section-head"><strong>الأصناف والمستودعات</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addSaleRow()">＋ إضافة صنف</button></div>
         <div id="f-sale-rows" class="invoice-lines">${lines.map(l=>saleRowHtml(l.itemId,l.qty,l.price,l.warehouseId||s?.warehouseId||'wh_main')).join('')}</div>
@@ -3248,7 +3242,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     function saleRowHtml(itemId='',qty=1,price=0,warehouseId='wh_main') {
       const items=state.items.map(i=>`<option value="${i.id}" data-price="${Number(i.wholesale||0)}" ${i.id===itemId?'selected':''}>${esc(i.name)}</option>`).join('');
       const wh=warehouseList().map(w=>`<option value="${esc(w.id)}" ${w.id===warehouseId?'selected':''}>${esc(w.name)}</option>`).join('');
-      return `<div class="invoice-line f-sale-row"><div class="field"><label>الصنف</label><select class="sal-i" onchange="onSaleItemChange(this)">${items}</select></div><div class="field"><label>المستودع</label><select class="sal-wh" onchange="refreshSaleRows()">${wh}</select><small class="stock-hint sal-stock">الرصيد: —</small></div><div class="field"><label>الكمية</label><input class="sal-q" type="number" min="0.001" step="0.1" value="${Number(qty||0)}" oninput="refreshSaleRows()"></div><div class="field"><label>سعر الوحدة</label><input class="sal-p" type="number" min="0" value="${Number(price||0)}" oninput="refreshSaleRows()"></div><button type="button" class="line-remove" onclick="this.closest('.f-sale-row').remove();refreshSaleRows()">×</button></div>`;
+      return `<div class="invoice-line f-sale-row"><div class="field"><label>الصنف</label><select class="sal-i" onchange="onSaleItemChange(this)">${items}</select></div><div class="field advanced-field"><label>المستودع</label><select class="sal-wh" onchange="refreshSaleRows()">${wh}</select><small class="stock-hint sal-stock">الرصيد: —</small></div><div class="field"><label>الكمية</label><input class="sal-q" type="number" min="0.001" step="0.1" value="${Number(qty||0)}" oninput="refreshSaleRows()"></div><div class="field"><label>سعر الوحدة</label><input class="sal-p" type="number" min="0" value="${Number(price||0)}" oninput="refreshSaleRows()"></div><button type="button" class="line-remove" onclick="this.closest('.f-sale-row').remove();refreshSaleRows()">×</button></div>`;
     }
     function onSaleItemChange(sel){const row=sel.closest('.f-sale-row');row.querySelector('.sal-p').value=sel.options[sel.selectedIndex]?.dataset?.price||0;refreshSaleRows();}
     function addSaleRow(){const root=document.getElementById('f-sale-rows');if(!root)return;root.insertAdjacentHTML('beforeend',saleRowHtml(state.items[0]?.id||'',1,state.items[0]?.wholesale||0,'wh_main'));refreshSaleRows();}
@@ -3275,13 +3269,13 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const boxOpts=state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${a.id}" ${p&&p.payAccount===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
       const lines=p?.lines?.length?p.lines:[{itemId:state.items[0]?.id||'',qty:1,price:state.items[0]?.wholesale||0,warehouseId:'wh_main',desc:''}];
       openModal(p?'تعديل فاتورة شراء':'فاتورة شراء جديدة',`
-        <div class="form-2col invoice-head"><div class="field"><label>رقم الفاتورة</label><input id="f-pur-no" value="${esc(p?p.invNo:nextNo)}"></div><div class="field"><label>التاريخ</label><input id="f-pur-date" type="date" value="${esc(p?p.date:isoDate(0))}"></div><div class="field"><label>المورد</label><select id="f-pur-sup">${supOpts}</select></div><div class="field"><label>طريقة الدفع</label><select id="f-pur-type"><option value="آجل (ذمم)" ${!p||p.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option><option value="نقدي" ${p&&p.paymentType==='نقدي'?'selected':''}>نقدي</option></select></div><div class="field"><label>حساب الدفع</label><select id="f-pur-box">${boxOpts}</select></div><div class="field"><label>حساب المصروف / الأصل (للبنود غير المخزنية)</label><select id="f-pur-acc">${accOpts}</select></div><div class="field"><label>المدفوع الآن</label><input id="f-pur-paid" type="number" value="${p?Number(p.paidAmount||0):0}"></div><div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-pur-notes" value="${esc(p?p.notes:'')}"></div></div>
+        <div class="form-2col invoice-head"><div class="field advanced-field"><label>رقم الفاتورة</label><input id="f-pur-no" value="${esc(p?p.invNo:nextNo)}"></div><div class="field advanced-field"><label>التاريخ</label><input id="f-pur-date" type="date" value="${esc(p?p.date:isoDate(0))}"></div><div class="field"><label>المورد</label><select id="f-pur-sup">${supOpts}</select></div><div class="field"><label>طريقة الدفع</label><select id="f-pur-type"><option value="آجل (ذمم)" ${!p||p.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option><option value="نقدي" ${p&&p.paymentType==='نقدي'?'selected':''}>نقدي</option></select></div><div class="field advanced-field"><label>حساب الدفع</label><select id="f-pur-box">${boxOpts}</select></div><div class="field advanced-field"><label>حساب المصروف / الأصل (للبنود غير المخزنية)</label><select id="f-pur-acc">${accOpts}</select></div><div class="field"><label>المدفوع الآن</label><input id="f-pur-paid" type="number" value="${p?Number(p.paidAmount||0):0}"></div><div class="field advanced-field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-pur-notes" value="${esc(p?p.notes:'')}"></div></div>
         <div class="invoice-section-head"><strong>الأصناف والمستودعات المستلمة</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addPurchaseRow()">＋ إضافة صنف</button></div><div id="f-purchase-rows" class="invoice-lines">${lines.map(l=>purchaseRowHtml(l.itemId,l.qty,l.price,l.warehouseId||p?.warehouseId||'wh_main',l.desc)).join('')}</div><div id="f-purchase-total" class="invoice-total"></div>
       `,`<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-amber" onclick="savePurchase('${editId||''}')">حفظ الفاتورة</button>`);refreshPurchaseRows();
     }
     function purchaseRowHtml(itemId='',qty=1,price=0,warehouseId='wh_main',desc=''){
       const opts=`<option value="">مصروف / أصل غير مخزني</option>`+state.items.map(i=>`<option value="${i.id}" ${i.id===itemId?'selected':''}>${esc(i.name)}</option>`).join(''),wh=warehouseList().map(w=>`<option value="${esc(w.id)}" ${w.id===warehouseId?'selected':''}>${esc(w.name)}</option>`).join('');
-      return `<div class="invoice-line f-pur-row"><div class="field"><label>الصنف</label><select class="pur-i">${opts}</select></div><div class="field"><label>مستودع الاستلام</label><select class="pur-wh" onchange="refreshPurchaseRows()">${wh}</select><small class="stock-hint pur-stock">المخزون الحالي: —</small></div><div class="field"><label>الكمية</label><input class="pur-q" type="number" min="0.001" step="0.1" value="${Number(qty||0)}" oninput="refreshPurchaseRows()"></div><div class="field"><label>سعر الوحدة</label><input class="pur-p" type="number" min="0" value="${Number(price||0)}" oninput="refreshPurchaseRows()"></div><button type="button" class="line-remove" onclick="this.closest('.f-pur-row').remove();refreshPurchaseRows()">×</button><input class="pur-desc" type="hidden" value="${esc(desc||'')}"></div>`;
+      return `<div class="invoice-line f-pur-row"><div class="field"><label>الصنف</label><select class="pur-i">${opts}</select></div><div class="field advanced-field"><label>مستودع الاستلام</label><select class="pur-wh" onchange="refreshPurchaseRows()">${wh}</select><small class="stock-hint pur-stock">المخزون الحالي: —</small></div><div class="field"><label>الكمية</label><input class="pur-q" type="number" min="0.001" step="0.1" value="${Number(qty||0)}" oninput="refreshPurchaseRows()"></div><div class="field"><label>سعر الوحدة</label><input class="pur-p" type="number" min="0" value="${Number(price||0)}" oninput="refreshPurchaseRows()"></div><button type="button" class="line-remove" onclick="this.closest('.f-pur-row').remove();refreshPurchaseRows()">×</button><input class="pur-desc" type="hidden" value="${esc(desc||'')}"></div>`;
     }
     function addPurchaseRow(){const root=document.getElementById('f-purchase-rows');if(root)root.insertAdjacentHTML('beforeend',purchaseRowHtml(state.items[0]?.id||'',1,state.items[0]?.wholesale||0,'wh_main'));}
     function refreshPurchaseRows(){const root=document.getElementById('f-purchase-rows');if(!root)return;let total=0;root.querySelectorAll('.f-pur-row').forEach(r=>{const itemId=r.querySelector('.pur-i').value,wh=r.querySelector('.pur-wh').value,stock=calcWarehouse('','',wh).find(x=>x.id===itemId);const hint=r.querySelector('.pur-stock');if(hint)hint.textContent=itemId?'الموجود حالياً: '+fmtDec(stock?.closeQty||0,2)+' كغ':'بند غير مخزني';total+=Number(r.querySelector('.pur-q').value||0)*Number(r.querySelector('.pur-p').value||0);});const el=document.getElementById('f-purchase-total');if(el)el.textContent='إجمالي الفاتورة: '+fmtNum(total)+' '+(state.settings.currency||'ل.س');}
@@ -3603,6 +3597,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     }
     function renderApp() {
       try {
+        document.body.classList.toggle('simple-mode',simpleMode);
+        if(simpleMode && ['statements','finals','guide'].includes(activeTab)) activeTab='dashboard';
         renderNav();
         const rep = calcLedgerAndReports(dateFrom, dateTo);
         renderKPIs(rep);
