@@ -33,6 +33,9 @@
       --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
 
+    .simple-mode .advanced-field { display:none !important; }
+    .simple-mode .advanced-nav-note { display:none !important; }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -1170,6 +1173,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(hasStockLines&&inv.targetAccountId==='acc_cogs_live') inv.targetAccountId='acc_inv_raw';
     });
     let activeTab = 'dashboard';
+    let simpleMode = localStorage.getItem('poultry_simple_mode') !== 'false';
     let dateFrom = isoDate(-30);
     let dateTo = isoDate(0);
     let stmtKind = 'customer'; // customer | supplier | account
@@ -1624,11 +1628,12 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       nav.innerHTML = `
         <div class="sidebar-heading"><span class="sidebar-mark">✦</span><div><b>لوحة الإدارة</b><small>التنقل الرئيسي</small></div></div>
         <div class="sidebar-group-label">القائمة الرئيسية</div>
-      ` + TABS.map(t => `
+      ` + TABS.filter(t => !simpleMode || !['accounts','statements','finals','guide'].includes(t.id)).map(t => `
         <button type="button" class="nav-btn ${activeTab === t.id ? 'active' : ''}" onclick="setTab('${t.id}')">
           <span class="nav-label">${t.label}</span><span class="nav-chevron">‹</span>
         </button>
       `).join('') + `
+        <button type="button" class="nav-btn simple-mode-toggle" onclick="toggleSimpleMode()">${simpleMode ? '⚙️ عرض الأقسام المتقدمة' : '✨ العودة للواجهة المبسطة'}</button>
         <div class="sidebar-footer"><span class="sidebar-live"></span> النظام يعمل · الحفظ التلقائي</div>
       `;
     }
@@ -1644,6 +1649,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       if(trigger)trigger.setAttribute('aria-expanded',open?'true':'false');
       document.body.classList.toggle('menu-open',open);
     }
+
+    function toggleSimpleMode(){simpleMode=!simpleMode;localStorage.setItem('poultry_simple_mode',String(!simpleMode));renderApp();}
 
     function setTab(id) {
       activeTab = id;
@@ -3160,14 +3167,14 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       openModal(b?'تعديل تحويل مخزون':'ذبح وتقطيع / تحويل مخزون',
         '<div class="callout">اختر المادة الخام والمستودع والكمية، ثم أضف النواتج وحدد مستودع كل صنف. العملية تحويل داخلي ولا تنشئ فاتورة مورد أو ذمة جديدة. كلفة المادة تُحسب من متوسط كلفتها في المستودع، والمصاريف تُضاف إلى كلفة النواتج.</div>'+
         '<div class="form-2col">'+
-        '<div class="field"><label>رقم العملية</label><input id="f-bat-no" value="'+esc(b?b.batchNo:'T-'+(101+state.batches.length))+'"></div>'+
-        '<div class="field"><label>التاريخ</label><input id="f-bat-date" type="date" value="'+esc(b?b.date:isoDate(0))+'"></div>'+
+        '<div class="field advanced-field"><label>رقم العملية</label><input id="f-bat-no" value="'+esc(b?b.batchNo:'T-'+(101+state.batches.length))+'"></div>'+
+        '<div class="field advanced-field"><label>التاريخ</label><input id="f-bat-date" type="date" value="'+esc(b?b.date:isoDate(0))+'"></div>'+
         '<div class="field"><label>المادة الخام</label><select id="f-bat-input-item" onchange="refreshBatchInputCost()">'+itemOptions+'</select></div>'+
-        '<div class="field"><label>مستودع المادة الخام</label><select id="f-bat-input-wh" onchange="refreshBatchInputCost()">'+whOptions+'</select></div>'+
+        '<div class="field advanced-field"><label>مستودع المادة الخام</label><select id="f-bat-input-wh" onchange="refreshBatchInputCost()">'+whOptions+'</select></div>'+
         '<div class="field"><label>الكمية المستهلكة</label><input id="f-bat-input-qty" type="number" step="0.001" value="'+Number(input.qty||0)+'"></div>'+
-        '<div class="field"><label>كلفة الوحدة</label><input id="f-bat-input-cost" type="number" readonly value="0"></div>'+
+        '<div class="field advanced-field"><label>كلفة الوحدة</label><input id="f-bat-input-cost" type="number" readonly value="0"></div>'+
         '<div class="field"><label>مصاريف الذبح / التقطيع</label><input id="f-bat-exp" type="number" min="0" value="'+Number(b?.directExpenses||0)+'"></div>'+
-        '<div class="field"><label>ملاحظات</label><input id="f-bat-notes" value="'+esc(b?b.notes:'')+'"></div></div>'+
+        '<div class="field advanced-field"><label>ملاحظات</label><input id="f-bat-notes" value="'+esc(b?b.notes:'')+'"></div></div>'+
         '<div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0"><strong>الأصناف الناتجة ومستودعاتها</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addBatchOutputRow()">+ إضافة صنف</button></div>'+
         '<div id="f-bat-output-rows" style="display:flex;flex-direction:column;gap:8px">'+rows+'</div>'+
         '<div class="callout">التكلفة الإجمالية = كلفة الخام المستهلك + المصاريف. توزع على النواتج بحسب الوزن، وأي فاقد يتحمل ضمن كلفة النواتج.</div>',
@@ -3182,7 +3189,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const whOpts=warehouseList().map(w=>'<option value="'+esc(w.id)+'" '+(w.id===(warehouseId||'wh_main')?'selected':'')+'>'+esc(w.name)+'</option>').join('');
       return '<div class="form-2col f-bat-output-row" style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">'+
         '<div class="field"><label>الصنف الناتج</label><select class="bat-out-item">'+itemOpts+'</select></div>'+
-        '<div class="field"><label>مستودع الناتج</label><select class="bat-out-wh">'+whOpts+'</select></div>'+
+        '<div class="field advanced-field"><label>مستودع الناتج</label><select class="bat-out-wh">'+whOpts+'</select></div>'+
         '<div class="field"><label>الكمية</label><input class="bat-out-qty" type="number" min="0" step="0.001" value="'+Number(qty||0)+'"></div>'+
         '<div class="field"><label>سعر البيع التقديري</label><input class="bat-out-price" type="number" min="0" value="'+Number(sellPrice||0)+'"></div>'+
         '<button type="button" class="btn btn-danger btn-xs" onclick="this.closest(\'.f-bat-output-row\').remove()">حذف السطر</button></div>';
@@ -3239,13 +3246,13 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const lines = (s && Array.isArray(s.lines) && s.lines.length) ? s.lines : [{ itemId: state.items[0]?.id || '', qty: 1, price: state.items[0]?.wholesale || 0, warehouseId:'wh_main' }];
       openModal(s ? 'تعديل فاتورة مبيع' : 'فاتورة مبيع جديدة', `
         <div class="form-2col invoice-head">
-          <div class="field"><label>رقم الفاتورة</label><input id="f-sal-no" value="${esc(s ? s.invNo : nextNo)}"></div>
-          <div class="field"><label>التاريخ</label><input id="f-sal-date" type="date" value="${esc(s ? s.date : isoDate(0))}"></div>
+          <div class="field advanced-field"><label>رقم الفاتورة</label><input id="f-sal-no" value="${esc(s ? s.invNo : nextNo)}"></div>
+          <div class="field advanced-field"><label>التاريخ</label><input id="f-sal-date" type="date" value="${esc(s ? s.date : isoDate(0))}"></div>
           <div class="field"><label>الزبون</label><select id="f-sal-cus">${cusOpts}</select></div>
           <div class="field"><label>طريقة الدفع</label><select id="f-sal-type"><option value="نقدي" ${!s || s.paymentType==='نقدي'?'selected':''}>نقدي</option><option value="آجل (ذمم)" ${s && s.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option></select></div>
-          <div class="field"><label>حساب القبض</label><select id="f-sal-box">${boxOpts}</select></div>
+          <div class="field advanced-field"><label>حساب القبض</label><select id="f-sal-box">${boxOpts}</select></div>
           <div class="field"><label>المدفوع الآن</label><input id="f-sal-paid" type="number" value="${s?Number(s.paidAmount||0):0}"></div>
-          <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-sal-notes" value="${esc(s?s.notes:'')}"></div>
+          <div class="field advanced-field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-sal-notes" value="${esc(s?s.notes:'')}"></div>
         </div>
         <div class="invoice-section-head"><strong>الأصناف والمستودعات</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addSaleRow()">＋ إضافة صنف</button></div>
         <div id="f-sale-rows" class="invoice-lines">${lines.map(l=>saleRowHtml(l.itemId,l.qty,l.price,l.warehouseId||s?.warehouseId||'wh_main')).join('')}</div>
@@ -3283,7 +3290,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const boxOpts=state.accounts.filter(a=>['acc_cash','acc_bank'].includes(a.id)).map(a=>`<option value="${a.id}" ${p&&p.payAccount===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
       const lines=p?.lines?.length?p.lines:[{itemId:state.items[0]?.id||'',qty:1,price:state.items[0]?.wholesale||0,warehouseId:'wh_main',desc:''}];
       openModal(p?'تعديل فاتورة شراء':'فاتورة شراء جديدة',`
-        <div class="form-2col invoice-head"><div class="field"><label>رقم الفاتورة</label><input id="f-pur-no" value="${esc(p?p.invNo:nextNo)}"></div><div class="field"><label>التاريخ</label><input id="f-pur-date" type="date" value="${esc(p?p.date:isoDate(0))}"></div><div class="field"><label>المورد</label><select id="f-pur-sup">${supOpts}</select></div><div class="field"><label>طريقة الدفع</label><select id="f-pur-type"><option value="آجل (ذمم)" ${!p||p.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option><option value="نقدي" ${p&&p.paymentType==='نقدي'?'selected':''}>نقدي</option></select></div><div class="field"><label>حساب الدفع</label><select id="f-pur-box">${boxOpts}</select></div><div class="field"><label>حساب المصروف / الأصل (للبنود غير المخزنية)</label><select id="f-pur-acc">${accOpts}</select></div><div class="field"><label>المدفوع الآن</label><input id="f-pur-paid" type="number" value="${p?Number(p.paidAmount||0):0}"></div><div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-pur-notes" value="${esc(p?p.notes:'')}"></div></div>
+        <div class="form-2col invoice-head"><div class="field advanced-field"><label>رقم الفاتورة</label><input id="f-pur-no" value="${esc(p?p.invNo:nextNo)}"></div><div class="field advanced-field"><label>التاريخ</label><input id="f-pur-date" type="date" value="${esc(p?p.date:isoDate(0))}"></div><div class="field"><label>المورد</label><select id="f-pur-sup">${supOpts}</select></div><div class="field"><label>طريقة الدفع</label><select id="f-pur-type"><option value="آجل (ذمم)" ${!p||p.paymentType==='آجل (ذمم)'?'selected':''}>آجل (ذمم)</option><option value="نقدي" ${p&&p.paymentType==='نقدي'?'selected':''}>نقدي</option></select></div><div class="field advanced-field"><label>حساب الدفع</label><select id="f-pur-box">${boxOpts}</select></div><div class="field advanced-field"><label>حساب المصروف / الأصل (للبنود غير المخزنية)</label><select id="f-pur-acc">${accOpts}</select></div><div class="field"><label>المدفوع الآن</label><input id="f-pur-paid" type="number" value="${p?Number(p.paidAmount||0):0}"></div><div class="field advanced-field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-pur-notes" value="${esc(p?p.notes:'')}"></div></div>
         <div class="invoice-section-head"><strong>الأصناف والمستودعات المستلمة</strong><button type="button" class="btn btn-ghost btn-xs" onclick="addPurchaseRow()">＋ إضافة صنف</button></div><div id="f-purchase-rows" class="invoice-lines">${lines.map(l=>purchaseRowHtml(l.itemId,l.qty,l.price,l.warehouseId||p?.warehouseId||'wh_main',l.desc)).join('')}</div><div id="f-purchase-total" class="invoice-total"></div>
       `,`<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-amber" onclick="savePurchase('${editId||''}')">حفظ الفاتورة</button>`);refreshPurchaseRows();
     }
@@ -3611,6 +3618,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
     }
     function renderApp() {
       try {
+        document.body.classList.toggle('simple-mode',simpleMode);
+        if(simpleMode && ['accounts','statements','finals','guide'].includes(activeTab)) activeTab='dashboard';
         renderNav();
         const rep = calcLedgerAndReports(dateFrom, dateTo);
         renderKPIs(rep);
