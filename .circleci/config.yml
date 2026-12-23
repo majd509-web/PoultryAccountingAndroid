@@ -1,3 +1,4 @@
+# Trigger a fresh Windows ia32 installer build from windows-desktop-exe.
 version: 2.1
 
 orbs:
