@@ -1562,7 +1562,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const accCredit = {};
 
       state.accounts.forEach(a => {
-        accBal[a.id] = Number(a.opening || 0);
+        const opening=Number(a.opening||0),openingCurrency=normalizeCurrency(a.openingCurrency||a.currency||'SYP'),accountCurrency=normalizeCurrency(a.currency||'SYP');
+        const openingValue=historicalConvert(opening,openingCurrency,a.openingExchangeRate||0,accountCurrency,a.openingExchangeRate||0);
+        if(opening!==0&&openingValue===null)fxWarnings.push({kind:'رصيد افتتاحي حساب',id:a.code||a.id,currency:openingCurrency});
+        accBal[a.id]=openingValue===null?0:openingValue;
         accDebit[a.id] = 0;
         accCredit[a.id] = 0;
       });
@@ -1586,12 +1589,18 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
 
       const cusMap = {};
       state.customers.forEach(c => {
-        cusMap[c.id] = { ...c, openBal: Number(c.opening || 0), periodInv: 0, periodRec: 0, closeBal: Number(c.opening || 0) };
+        const opening=Number(c.opening||0),openingSyp=historicalAmountToSyp(opening,c.openingCurrency||'SYP',c.openingExchangeRate||0);
+        if(opening!==0&&openingSyp===null)warnFx('رصيد افتتاحي زبون',c.id,c.openingCurrency||'SYP',c.openingExchangeRate);
+        const value=openingSyp===null?0:openingSyp;
+        cusMap[c.id] = { ...c, openBal:value, periodInv:0, periodRec:0, closeBal:value };
       });
 
       const supMap = {};
       state.suppliers.forEach(s => {
-        supMap[s.id] = { ...s, openBal: Number(s.opening || 0), periodInv: 0, periodPay: 0, closeBal: Number(s.opening || 0) };
+        const opening=Number(s.opening||0),openingSyp=historicalAmountToSyp(opening,s.openingCurrency||'SYP',s.openingExchangeRate||0);
+        if(opening!==0&&openingSyp===null)warnFx('رصيد افتتاحي مورد',s.id,s.openingCurrency||'SYP',s.openingExchangeRate);
+        const value=openingSyp===null?0:openingSyp;
+        supMap[s.id] = { ...s, openBal:value, periodInv:0, periodPay:0, closeBal:value };
       });
 
       let periodSales = 0;
@@ -3458,6 +3467,8 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="field"><label>مركز الكلفة</label><select id="f-acc-cc">${ccs.map(c=>`<option value="${c}" ${acc&&acc.costCenter===c?'selected':''}>${c}</option>`).join('')}</select></div>
           <div class="field"><label>الطبيعة</label><select id="f-acc-nat"><option value="مدين" ${!acc||acc.nature==='مدين'?'selected':''}>مدين</option><option value="دائن" ${acc&&acc.nature==='دائن'?'selected':''}>دائن</option></select></div>
           <div class="field"><label>الرصيد الافتتاحي</label><input id="f-acc-open" type="number" value="${acc?Number(acc.opening||0):0}" /></div>
+          <div class="field"><label>عملة الرصيد الافتتاحي</label><select id="f-acc-open-currency"><option value="SYP" ${!acc||normalizeCurrency(acc.openingCurrency||acc.currency||'SYP')==='SYP'?'selected':''}>الليرة السورية</option><option value="USD" ${acc&&normalizeCurrency(acc.openingCurrency||acc.currency||'SYP')==='USD'?'selected':''}>الدولار الأمريكي</option></select></div>
+          <div class="field"><label>سعر الصرف بتاريخ الرصيد (ل.س لكل $)</label><input id="f-acc-open-rate" type="number" min="0.000001" step="any" value="${acc&&Number(acc.openingExchangeRate)>0?Number(acc.openingExchangeRate):''}" placeholder="مطلوب للتحويل بين العملتين"/></div>
         </div>`,
         `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-emerald" onclick="saveAccount('${editId||''}')">حفظ الحساب</button>`);
     }
@@ -3467,7 +3478,9 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const parentId=document.getElementById('f-acc-parent').value||'',parent=parentId?findAccount(parentId):null;
       if(parentId&&!parent)return showToast('الحساب الأب غير موجود',true);
       if(editId&&(parentId===editId||accountDescendants(editId).has(parentId)))return showToast('لا يمكن وضع الحساب تحت نفسه أو تحت أحد حساباته الفرعية',true);
-      const obj={id:editId||('acc_'+Date.now()),code:document.getElementById('f-acc-code').value.trim()||'999',name,parentId,category:parent?parent.category:document.getElementById('f-acc-cat').value,costCenter:document.getElementById('f-acc-cc').value,nature:document.getElementById('f-acc-nat').value,opening:Number(document.getElementById('f-acc-open').value||0)};
+      const opening=Number(document.getElementById('f-acc-open').value||0),openingCurrency=normalizeCurrency(document.getElementById('f-acc-open-currency').value),openingExchangeRate=Number(document.getElementById('f-acc-open-rate').value||0);
+      if(opening!==0&&openingCurrency!==normalizeCurrency(editId?findAccount(editId)?.currency||'SYP':'SYP')&&!(openingExchangeRate>0))return showToast('أدخل سعر الصرف التاريخي للرصيد الافتتاحي عند اختلاف العملة',true);
+      const obj={id:editId||('acc_'+Date.now()),code:document.getElementById('f-acc-code').value.trim()||'999',name,parentId,category:parent?parent.category:document.getElementById('f-acc-cat').value,costCenter:document.getElementById('f-acc-cc').value,nature:document.getElementById('f-acc-nat').value,opening,openingCurrency,openingExchangeRate};
       if(editId){state.accounts=state.accounts.map(a=>a.id===editId?obj:a);showToast('تم تعديل الحساب بنجاح');}
       else{state.accounts.push(obj);showToast('تمت إضافة الحساب للشجرة بنجاح');}
       persistState();closeModal();renderApp();
