@@ -1286,10 +1286,6 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       warehouseList();
       const events=[];let seq=0;
       const push=(date,kind,data={},priority=3)=>events.push({date:date||'0000-00-00',priority,seq:seq++,kind,...data});
-      state.items.forEach(item=>{
-        const openingQty=Number(item.openingQty||0);
-        if(openingQty>0)push('0000-00-00','in',{itemId:item.id,wh:'wh_main',qty:openingQty,unitCost:Number(item.openingCost||item.wholesale||0)},0);
-      });
       state.batches.forEach(b=>{
         const an=analyzeBatch(b);
         if(b.inputMaterial){
@@ -1325,6 +1321,10 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         pendingCold[wh]=0;
         Object.values(balances[wh]||{}).forEach(x=>{x.coldValue=pool*x.qty/qty;});
       };
+      state.items.forEach(item=>{
+        const q=Number(item.openingQty||0);
+        if(q>0){const x=ensure('wh_main',item.id);x.qty=q;x.value=q*Number(item.openingCost||item.wholesale||0);}
+      });
       const snapshot=()=>{
         const copy={};
         Object.keys(balances).forEach(wh=>{copy[wh]={};Object.keys(balances[wh]).forEach(id=>copy[wh][id]={...balances[wh][id]});});
