@@ -3653,6 +3653,44 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       renderApp();
     }
 
+    function currencyTransferBoxOptions(currency, selectedId='') {
+      return state.accounts.filter(a => ['acc_cash','acc_bank','acc_cash_usd'].includes(a.id) && normalizeCurrency(a.currency)===normalizeCurrency(currency)).map(a=>'<option value="'+esc(a.id)+'" '+(a.id===selectedId?'selected':'')+'>'+esc(a.name)+'</option>').join('');
+    }
+    function syncCurrencyTransferBoxes(){
+      const fc=normalizeCurrency(document.getElementById('f-fx-from-currency')?.value),tc=normalizeCurrency(document.getElementById('f-fx-to-currency')?.value);
+      const from=document.getElementById('f-fx-from-box'),to=document.getElementById('f-fx-to-box'),rate=document.getElementById('f-fx-rate');
+      if(from){const old=from.value;from.innerHTML=currencyTransferBoxOptions(fc,old);if(!from.value)from.value=fc==='USD'?'acc_cash_usd':'acc_cash';}
+      if(to){const old=to.value;to.innerHTML=currencyTransferBoxOptions(tc,old);if(!to.value)to.value=tc==='USD'?'acc_cash_usd':'acc_cash';}
+      if(rate)rate.disabled=fc===tc; refreshCurrencyTransferPreview();
+    }
+    function refreshCurrencyTransferPreview(){
+      const fc=normalizeCurrency(document.getElementById('f-fx-from-currency')?.value),tc=normalizeCurrency(document.getElementById('f-fx-to-currency')?.value),amt=Number(document.getElementById('f-fx-amount')?.value||0),rate=fc===tc?1:Number(document.getElementById('f-fx-rate')?.value||0);
+      const converted=fc===tc?amt:convertCurrencyAmount(amt,fc,tc,rate),out=document.getElementById('f-fx-target-preview');
+      if(out)out.textContent=converted===null?'أدخل سعر صرف صحيحاً':fmtDec(converted,2)+' '+currencyLabel(tc);
+    }
+    function openCurrencyTransferModal(){
+      const body='<div class="callout">التحويل بنفس العملة لا ينشئ مصروفاً أو إيراداً. عند اختلاف العملة أدخل السعر الفعلي: ليرة لكل دولار.</div>'+
+        '<div class="form-2col"><div class="field"><label>من عملة</label><select id="f-fx-from-currency" onchange="syncCurrencyTransferBoxes()"><option value="SYP">الليرة السورية</option><option value="USD">الدولار الأمريكي</option></select></div>'+
+        '<div class="field"><label>إلى عملة</label><select id="f-fx-to-currency" onchange="syncCurrencyTransferBoxes()"><option value="SYP">الليرة السورية</option><option value="USD">الدولار الأمريكي</option></select></div>'+
+        '<div class="field"><label>صندوق المصدر</label><select id="f-fx-from-box"></select></div><div class="field"><label>الصندوق المستلم</label><select id="f-fx-to-box"></select></div>'+
+        '<div class="field"><label>المبلغ الخارج</label><input id="f-fx-amount" type="number" min="0.01" step="any" oninput="refreshCurrencyTransferPreview()"/></div>'+
+        '<div class="field"><label>سعر الصرف (ليرة لكل دولار)</label><input id="f-fx-rate" type="number" min="0.000001" step="any" oninput="refreshCurrencyTransferPreview()" placeholder="أدخل السعر عند اختلاف العملة"/></div>'+
+        '<div class="field"><label>المبلغ الداخل المحسوب</label><div id="f-fx-target-preview" class="invoice-total">—</div></div><div class="field"><label>التاريخ</label><input id="f-fx-date" type="date" value="'+isoDate(0)+'"/></div>'+
+        '<div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-fx-notes" placeholder="اختياري"/></div></div>';
+      openModal('تحويل أو تصريف بين الصناديق',body,'<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-amber" onclick="saveCurrencyTransfer()">تسجيل التحويل</button>');
+      syncCurrencyTransferBoxes();
+    }
+    function saveCurrencyTransfer(){
+      const fc=normalizeCurrency(document.getElementById('f-fx-from-currency').value),tc=normalizeCurrency(document.getElementById('f-fx-to-currency').value),fromAccountId=document.getElementById('f-fx-from-box').value,toAccountId=document.getElementById('f-fx-to-box').value;
+      const sourceAmount=Number(document.getElementById('f-fx-amount').value||0),rate=fc===tc?1:Number(document.getElementById('f-fx-rate').value||0);
+      if(sourceAmount<=0)return showToast('أدخل مبلغاً صحيحاً',true); if(!fromAccountId||!toAccountId||fromAccountId===toAccountId)return showToast('اختر صندوقين مختلفين',true);
+      if(fc!==tc&&(!Number.isFinite(rate)||rate<=0))return showToast('أدخل سعر الصرف الفعلي',true);
+      const targetAmount=convertCurrencyAmount(sourceAmount,fc,tc,rate);if(targetAmount===null||!Number.isFinite(targetAmount)||targetAmount<=0)return showToast('تعذر احتساب مبلغ التحويل',true);
+      const date=document.getElementById('f-fx-date').value||isoDate(0),balances=calcLedgerAndReports('',date).accBal;
+      if(Number(balances[fromAccountId]||0)+0.000001<sourceAmount)return showToast('رصيد صندوق المصدر غير كافٍ',true);
+      state.currencyTransfers.push({id:'fx_'+Date.now(),date,fromAccountId,toAccountId,fromCurrency:fc,toCurrency:tc,sourceAmount,targetAmount,exchangeRate:rate,notes:document.getElementById('f-fx-notes').value.trim()});
+      persistState();closeModal();renderApp();showToast('تم تسجيل التحويل دون إنشاء مصروف أو إيراد');
+    }
     function deleteVoucher(id) {
       state.vouchers = state.vouchers.filter(v => v.id !== id);
       persistState();
