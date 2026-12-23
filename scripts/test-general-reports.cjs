@@ -14,7 +14,9 @@ const state = {
     { id: 'cash', code: '101', name: 'صندوق الليرة', opening: 0, currency: 'SYP', nature: 'مدين' },
     { id: 'rev', code: '401', name: 'المبيعات', opening: 0, nature: 'دائن' },
     { id: 'expense', parentId: 'root', code: '602', name: 'مصاريف أخرى', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
-    { id: 'child', parentId: 'expense', code: '6021', name: 'فرع فرعي', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' }
+    { id: 'child', parentId: 'expense', code: '6021', name: 'فرع فرعي', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'openingChild', parentId: 'root', code: '603', name: 'رصيد افتتاحي', opening: 30000, openingCurrency: 'SYP', openingExchangeRate: 15000, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'unknownOpening', parentId: 'root', code: '604', name: 'افتتاحي بلا سعر', opening: 100, openingCurrency: 'SYP', openingExchangeRate: 0, nature: 'مدين', category: 'المصاريف التشغيلية' }
   ],
   customers: [{ id: 'c1', name: 'زبون', opening: 150000, openingCurrency: 'SYP', openingExchangeRate: 15000 }],
   suppliers: [{ id: 's1', name: 'مورد', opening: 0 }],
@@ -78,6 +80,8 @@ assert.equal(rows[0].missing.length, 0, 'USD source transactions shown in USD do
 const accountRows = helpers.generalAccountTreeRows('root', '2026-12-01', '2026-12-31', 'USD');
 assert(accountRows.some(r => r.id === 'expense' && r.close === 60), 'parent branch must aggregate nested child postings');
 assert(accountRows.some(r => r.id === 'acc_exp_wages'), 'all direct children of selected parent must be listed');
+assert.equal(accountRows.find(r => r.id === 'openingChild').close, 2, 'account opening balance must use its historical exchange rate');
+assert(accountRows.find(r => r.id === 'unknownOpening').missing.length > 0, 'missing opening FX must not be silently converted');
 
 const expenseRows = helpers.generalExpenseRows('2026-12-01', '2026-12-31', 'USD', 'root');
 assert(expenseRows.some(r => r.label === 'E1' && r.amount === 10), 'expense voucher must be converted at its own historical rate');
