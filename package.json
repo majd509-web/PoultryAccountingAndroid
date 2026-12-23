@@ -1,6 +1,6 @@
 {
   "name": "poultry-accounting-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Windows desktop wrapper for Poultry Accounting",
   "main": "desktop/main.cjs",
@@ -40,6 +40,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "asar": false
   }
 }
