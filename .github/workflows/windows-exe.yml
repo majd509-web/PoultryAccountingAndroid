@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - build/windows-actions-v1
+      - build/gitlab-windows-v1
     paths:
       - 'app/src/main/assets/index.html'
       - 'desktop/**'
