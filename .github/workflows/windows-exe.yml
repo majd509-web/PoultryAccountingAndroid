@@ -56,6 +56,13 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Report dependency security advisories
+        shell: pwsh
+        run: |
+          npm audit --json > npm-audit.json
+          if ($LASTEXITCODE -ne 0) { Write-Host "npm audit reported dependency advisories; details follow." }
+          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:(v.via||[]).map(x=>typeof x==="string"?x:{name:x.name,title:x.title,url:x.url,range:x.range})}));'
+
       - name: Build 32-bit and 64-bit Windows installers
         run: npx electron-builder --win nsis --ia32 --x64 --publish never
 
