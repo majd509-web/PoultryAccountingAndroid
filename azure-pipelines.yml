@@ -1,0 +1,50 @@
+trigger:
+  branches:
+    include:
+      - build/gitlab-windows-v1
+
+pool:
+  vmImage: 'windows-2022'
+
+steps:
+  - checkout: self
+    clean: true
+
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '20.x'
+    displayName: 'Use Node.js 20'
+
+  - script: npm install
+    displayName: 'Install dependencies'
+
+  - script: node scripts/validate-inline-js.cjs
+    displayName: 'Validate inline JavaScript'
+
+  - script: node scripts/test-cold-costing.cjs
+    displayName: 'Test cold storage costing'
+
+  - script: node scripts/test-multi-currency.cjs
+    displayName: 'Test multi-currency'
+
+  - script: node scripts/test-general-reports.cjs
+    displayName: 'Test general reports'
+
+  - script: node scripts/test-stock-usd-costing.cjs
+    displayName: 'Test stock USD costing'
+
+  - script: node scripts/test-local-updater.cjs
+    displayName: 'Test local updater'
+
+  - script: node scripts/test-patch-updater.cjs
+    displayName: 'Test patch updater'
+
+  - script: npm run dist:win
+    displayName: 'Build Windows installers (x86 + x64)'
+
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: 'release'
+      artifact: 'PoultryAccounting-Windows-Installers'
+      publishLocation: 'pipeline'
+    displayName: 'Publish Windows installers'
