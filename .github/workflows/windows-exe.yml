@@ -7,6 +7,7 @@ on:
     branches:
       - build/windows-actions-v1
       - build/gitlab-windows-v1
+      - release/final-accounting-audit-1.0.3
     paths:
       - 'app/src/main/assets/index.html'
       - 'desktop/**'
@@ -61,8 +62,8 @@ jobs:
       - name: Verify both installer files
         shell: pwsh
         run: |
-          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.2-ia32.exe"
-          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.2-x64.exe"
+          $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.3-ia32.exe"
+          $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.3-x64.exe"
           if (-not $x86 -or -not $x64) {
             throw "Missing one or both Windows installers (ia32/x64)."
           }
@@ -70,7 +71,7 @@ jobs:
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
-          name: PoultryAccounting-Windows-1.0.2
+          name: PoultryAccounting-Windows-1.0.3
           path: release/*.exe
           if-no-files-found: error
           retention-days: 14
