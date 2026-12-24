@@ -2,7 +2,7 @@
 
 ## Current release candidate: 1.0.3
 
-- Windows desktop wrapper: Electron 22.3.27 / electron-builder 24.13.3.
+- Windows desktop wrapper: Electron 22.3.27 / electron-builder 26.18.1.
 - Business data is stored in browser localStorage under `poultry_erp_android_v1`; Electron uses the local HTML origin and profile under `app.getPath('userData')`.
 - Warehouse base valuation is maintained separately from cooling allocations. `stockValue`, `unitCost`, warehouse totals, and stock valuation exports use base goods cost only.
 - Cooling expenses are dated warehouse events. They are tracked in a separate cooling pool for the selected beneficiary warehouse; empty-warehouse costs remain pending until stock arrives. Unconsumed cooling is redistributed when stock is received, while the cooling cost released with sold/issued stock remains fixed.
