@@ -1,5 +1,5 @@
 name: Build Windows EXE
-# Public-repository build trigger; no application code changed.
+# Build installers locally in Actions; artifact upload is handled by upload-artifact.
 
 on:
   workflow_dispatch:
@@ -56,7 +56,7 @@ jobs:
         run: npm install
 
       - name: Build 32-bit and 64-bit Windows installers
-        run: npm run dist:win
+        run: npx electron-builder --win nsis --ia32 --x64 --publish never
 
       - name: Verify both installer files
         shell: pwsh
