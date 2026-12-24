@@ -60,7 +60,10 @@ jobs:
         shell: pwsh
         run: |
           npm audit fix
-          if ($LASTEXITCODE -ne 0) { Write-Host "Some advisories need a reviewed major-version or runtime change; continuing to the detailed audit." }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "Some advisories need a reviewed major-version or runtime change; continuing to the detailed audit."
+            $global:LASTEXITCODE = 0
+          }
 
       - name: Report dependency security advisories
         shell: pwsh
