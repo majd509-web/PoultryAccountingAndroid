@@ -2,6 +2,7 @@ trigger:
   branches:
     include:
       - build/gitlab-windows-v1
+      - release/final-accounting-audit-1.0.3
 
 pool:
   vmImage: 'windows-2022'

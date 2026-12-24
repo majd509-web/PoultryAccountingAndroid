@@ -899,7 +899,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         </div>
         <div>
           <div class="brand-title">نظام محاسبة مدبح فروج وتقطيع شامل</div>
-          <div class="brand-sub">إدارة الذبح والتقطيع • المستودعات • الفواتير • السندات • القوائم الختامية <span class="version-tag">v1.0</span></div>
+          <div class="brand-sub">إدارة الذبح والتقطيع • المستودعات • الفواتير • السندات • القوائم الختامية <span class="version-tag">v1.0.3</span></div>
         </div>
       </div>
       <div style="font-size:12px;line-height:1.7;color:#dbeafe;margin-top:5px">إعداد وإشراف: الأستاذ مجد السعيد · 0952442472</div>
@@ -1625,29 +1625,27 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       let periodSales = 0;
       let periodPurchases = 0;
       let periodBatchRaw = 0;
-      let periodBatchExp = 0;
 
       state.batches.forEach(b => {
         const an = analyzeBatch(b);
         const batchExpense = Number(b.directExpenses || 0);
         const batchExpenseSyp = Number(b.directExpensesSyp ?? historicalAmountToSyp(batchExpense,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate||0) ?? 0);
         if(batchExpense>0)warnFx('مصروف ذبح/تقطيع',b.batchNo||b.id,b.directExpenseCurrency||'SYP',b.directExpenseExchangeRate);
-        if (inPeriod(b.date, fromD, toD)) {
-          if (b.sourceType === 'flexible_conversion') {
-            periodBatchRaw += batchExpenseSyp;
-          } else if (b.sourceType !== 'raw_stock') {
-            const liveCostSyp=Number(historicalAmountToSyp(Number(an.liveCost||0),b.buyCurrency||b.currency||'SYP',b.buyExchangeRate||b.exchangeRate||0)??0);
-            periodBatchRaw += liveCostSyp;
-            periodBatchExp += batchExpenseSyp;
-          }
+        if (inPeriod(b.date, fromD, toD) && b.sourceType !== 'raw_stock' && b.sourceType !== 'flexible_conversion') {
+          // Only the base purchase cost enters inventory COGS. Direct slaughter/cutting
+          // expenses are posted separately to operating expenses, never as stock value.
+          const liveCostSyp=Number(historicalAmountToSyp(Number(an.liveCost||0),b.buyCurrency||b.currency||'SYP',b.buyExchangeRate||b.exchangeRate||0)??0);
+          periodBatchRaw += liveCostSyp;
         }
-        // Ledger balances must replay every historical batch, not only batches
-        // inside the selected reporting period.
-        if(batchExpense>0)applyAcc(b.expensePayAccountId||'acc_cash',-batchExpense,b.date);
+        // Replay every historical batch: cash is reduced once and the direct
+        // slaughter/cutting expense is recorded once in its independent account.
+        if(batchExpense>0) {
+          applyAcc(b.expensePayAccountId||'acc_cash',-batchExpense,b.date);
+          applyAcc('acc_exp_wages',batchExpenseSyp,b.date);
+        }
         if (b.sourceType !== 'raw_stock' && b.sourceType !== 'flexible_conversion') {
           const liveCostSyp=Number(historicalAmountToSyp(Number(an.liveCost||0),b.buyCurrency||b.currency||'SYP',b.buyExchangeRate||b.exchangeRate||0)??0);
           applyAcc('acc_cogs_live', liveCostSyp, b.date);
-          applyAcc('acc_exp_wages', batchExpenseSyp, b.date);
         }
       });
 
@@ -2419,7 +2417,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
       const wh=warehouseList().find(w=>w.id===activeWarehouseId);
       const rows=calcWarehouse(dateFrom,dateTo,activeWarehouseId);
       const total=rows.reduce((n,w)=>n+Number(w.stockValue||0),0);
-      const headers=['رمز الصنف','الصنف','الوحدة','رصيد أول الفترة','وارد تفكيك','وارد شراء','وارد مناقلة','زيادة جرد','مبيع / صادر تقطيع','نقص جرد','صادر مناقلة','الرصيد الحالي','تكلفة الوحدة الأساسية','قيمة التبريد بالمخزون','قيمة المخزون الإجمالية'];
+      const headers=['رمز الصنف','الصنف','الوحدة','رصيد أول الفترة','وارد تفكيك','وارد شراء','وارد مناقلة','زيادة جرد','مبيع / صادر تقطيع','نقص جرد','صادر مناقلة','الرصيد الحالي','تكلفة الوحدة الأساسية','قيمة التبريد بالمخزون','قيمة المخزون الأساسية (دون المصاريف)'];
       const data=rows.map(w=>[w.code,w.name,w.unit,fmtDec(w.openQty,1),fmtDec(w.inCutting,1),fmtDec(w.inPurchase,1),fmtDec(w.inTransfers,1),fmtDec(w.inAdjust,1),fmtDec(w.outSales+w.outCutting,1),fmtDec(w.outAdjust,1),fmtDec(w.outTransfers,1),fmtDec(w.closeQty,1),fmtNum(w.unitCost),fmtNum(w.coldStockValue),fmtNum(Number(w.stockValue||0))]);
       const summary=[['','','','','','','','','','','','إجمالي قيمة المخزون بالكلفة الأساسية','','',fmtNum(total)+' '+(state.settings.currency||'')]];
       const title='جرد مخزون — '+(wh?.name||'المستودع');
@@ -2634,7 +2632,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           ${(state.coldExpenses||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(warehouseName(e.warehouseId))}</td><td class="num">${fmtNum(e.amount)}</td><td>${esc(findAccount(e.payAccountId)?.name||'الصندوق')}</td><td>${esc(e.notes||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد مصاريف تبريد مستقلة مسجلة.</td></tr>'}</tbody></table></div>
           <div class="panel-head" style="margin-top:16px"><div class="panel-title">آخر تسويات الجرد والتالف</div></div>
           <div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>المستودع</th><th>الصنف</th><th>الزيادة/النقص</th><th>السبب</th></tr></thead><tbody>${(state.adjustments||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,30).map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(warehouseName(a.warehouseId))}</td><td>${esc(findItem(a.itemId)?.name||a.itemId)}</td><td class="num">${Number(a.qty)>=0?'+':''}${fmtDec(a.qty,1)} كغ</td><td>${esc(a.reason||'')}</td></tr>`).join('')||'<tr><td colspan="5">لا توجد تسويات جرد.</td></tr>'}</tbody></table></div>
-          <div class="callout" style="margin-top:10px">كلفة التبريد المدخلة عند المناقلة إلى البراد تضاف إلى قيمة المخزون وتدخل في تكلفة البضاعة عند بيعها. تكلفة النقل تبقى مصروفاً مستقلاً.</div>
+          <div class="callout" style="margin-top:10px">قيمة المخزون المعروضة وإجمالي المستودعات تُحسب بالكلفة الأساسية للبضاعة فقط، دون التبريد أو الذبح والتقطيع أو أي مصاريف أخرى. تُتابع كلفة التبريد في رصيد مستقل للمستودع المستفيد، وتُحمّل حصتها على البضاعة الخارجة دون تغيير تكلفة ما بيع سابقاً. تكلفة النقل مصروف مستقل.</div>
         </div>`;
     }
 
@@ -2684,7 +2682,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           <div class="field"><label>الدفع من صندوق بنفس العملة</label><select id="f-cold-pay">${cashAccountOptions('SYP','acc_cash')}</select></div>
           <div class="field" style="grid-column:1/-1"><label>ملاحظات</label><input id="f-cold-notes" placeholder="مصروف تبريد المستودع"/></div>
         </div>
-        <div style="margin-top:10px;padding:10px;background:#eff6ff;border-right:3px solid #0ea5e9;border-radius:8px;color:#0f172a">يُخصم المبلغ من الصندوق مرة واحدة، وتُحمّل تكلفته على مخزون هذا المستودع فقط. إذا كان المستودع فارغاً تبقى التكلفة معلّقة حتى دخول البضاعة.</div>`,
+        <div style="margin-top:10px;padding:10px;background:#eff6ff;border-right:3px solid #0ea5e9;border-radius:8px;color:#0f172a">يُخصم المبلغ من الصندوق مرة واحدة. تُتابع كلفة التبريد منفصلة عن قيمة المخزون الأساسية، وتُوزّع على البضاعة المستفيدة في هذا المستودع؛ وإذا كان المستودع فارغاً تبقى معلّقة حتى دخول البضاعة.</div>`,
         `<button type="button" class="btn btn-ghost" onclick="closeModal()">إلغاء</button><button type="button" class="btn btn-sky" onclick="saveColdExpense()">حفظ مصروف التبريد</button>`);
     }
     function saveColdExpense(){
@@ -2760,7 +2758,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
         if(!state.accounts.some(a=>a.id==='acc_cogs_cold'))state.accounts.push({id:'acc_cogs_cold',code:'502',name:'تكلفة التبريد المحملة على المبيعات',category:'تكلفة المبيعات',costCenter:'المستودع والبراد',nature:'مدين',opening:0});
         state.vouchers.push({id:'vch_cold_'+transferId,vchNo:'CL-'+transferId.slice(-6),date,type:'سند مصروف / سلفة / أصل',partyType:'account',partyId:'acc_inv_cold',accountId:payAccount,amount:coldCost,currency:transferCostTx.currency,exchangeRate:transferCostTx.exchangeRate,notes:'رسملة كلفة تبريد بضاعة: '+warehouseName(to)+' • '+itemNames});
       }
-      persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث كلفة المخزون');
+      persistState();closeModal();renderApp();showToast('تم تسجيل المناقلة وتحديث رصيد التبريد المستقل');
     }
 
     function goStatement(kind, id) {
@@ -4344,7 +4342,7 @@ table.erp-table tfoot td{background:#edf3f7;font-weight:800;border-top:2px solid
           ws.insertAdjacentHTML('afterbegin', '<div style="margin:0 0 12px;padding:12px 14px;border:1px solid #d97706;border-radius:10px;background:#fffbeb;color:#92400e;font-weight:700">تنبيه تدقيق عملات: يوجد ' + rep.fxWarnings.length + ' عملية بالدولار بلا سعر صرف تاريخي موثّق. لم نختلق سعراً لها؛ قد تكون بعض أرصدة الذمم والتقارير غير مكتملة. السجلات: ' + warningRows + more + '</div>');
         }
         const heading = pageTitles[activeTab] || pageTitles.dashboard;
-        ws.insertAdjacentHTML('afterbegin', '<div class="workspace-heading"><div class="workspace-heading-main"><h1>'+heading[0]+'</h1><p>'+heading[1]+'</p></div><span class="heading-version">v1.0</span></div>');
+        ws.insertAdjacentHTML('afterbegin', '<div class="workspace-heading"><div class="workspace-heading-main"><h1>'+heading[0]+'</h1><p>'+heading[1]+'</p></div><span class="heading-version">v1.0.3</span></div>');
         normalizeRenderedTables(ws);
       } catch (e) {
         const banner = document.getElementById('runtime-error-banner');

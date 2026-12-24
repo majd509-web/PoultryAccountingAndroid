@@ -1,6 +1,6 @@
 workflow:
   rules:
-    - if: '$CI_COMMIT_BRANCH == "build/gitlab-windows-v1"'
+    - if: '$CI_COMMIT_BRANCH == "build/gitlab-windows-v1" || $CI_COMMIT_BRANCH == "release/final-accounting-audit-1.0.3"'
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
 
@@ -25,8 +25,8 @@ build-windows-installers:
     - npm install
     - npm run dist:win
     - |
-      $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.2-ia32.exe"
-      $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.2-x64.exe"
+      $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.3-ia32.exe"
+      $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.3-x64.exe"
       if (-not $x86 -or -not $x64) {
         throw "Missing one or both Windows installers (ia32/x64)."
       }
@@ -34,5 +34,5 @@ build-windows-installers:
     when: on_success
     expire_in: 14 days
     paths:
-      - release/PoultryAccounting-Setup-1.0.2-ia32.exe
-      - release/PoultryAccounting-Setup-1.0.2-x64.exe
+      - release/PoultryAccounting-Setup-1.0.3-ia32.exe
+      - release/PoultryAccounting-Setup-1.0.3-x64.exe
