@@ -44,6 +44,8 @@ function row(state, warehouseId) {
   const x = row(s, 'wh1');
   assert.equal(x.closeQty, 200);
   assert.equal(x.coldStockValue / x.closeQty, 0.5);
+  assert.equal(x.stockValue, 2000, 'cooling allocation must remain excluded from base inventory value');
+  assert.equal(x.unitCost, 10, 'base unit cost must not absorb cooling expenses');
 }
 {
   const s = makeState();
@@ -207,4 +209,53 @@ function row(state, warehouseId) {
   assert.equal(result.cashBal, 875, 'batch expenses must reduce cash by exactly the expense amount');
   assert.equal(result.accDebit.acc_exp_wages, 125, 'legacy slaughter expense posting must remain intact');
 }
-console.log('Passed 10 warehouse and batch-expense regression checks.');
+// Flexible conversion expenses must be charged to cash and the independent
+// slaughter/cutting expense account, not added to purchases/COGS or inventory.
+{
+  const reportStart = html.indexOf('    function calcLedgerAndReports(');
+  const reportEnd = html.indexOf('\n    function buildJournal', reportStart);
+  const reportSource = html.slice(reportStart, reportEnd);
+  const accounts = [
+    { id: 'acc_cash', opening: 1000, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_bank', opening: 0, nature: 'مدين', category: 'الأصول المتداولة' },
+    { id: 'acc_cogs_live', opening: 0, nature: 'مدين', category: 'تكلفة المبيعات' },
+    { id: 'acc_exp_wages', opening: 0, nature: 'مدين', category: 'المصاريف التشغيلية' },
+    { id: 'acc_rev_sales', opening: 0, nature: 'دائن', category: 'الإيرادات' }
+  ];
+  const state = {
+    accounts, customers: [], suppliers: [],
+    batches: [{ id: 'flex-expense-test', date: '2026-01-02', sourceType: 'flexible_conversion',
+      inputMaterial: { itemId: 'A', warehouseId: 'wh1', qty: 100, unitCost: 10 },
+      outputs: [{ itemId: 'B', warehouseId: 'wh1', qty: 100 }],
+      directExpenses: 125, directExpensesSyp: 125, directExpenseCurrency: 'SYP',
+      directExpenseExchangeRate: 1, expensePayAccountId: 'acc_cash' }],
+    salesInvoices: [], purchaseInvoices: [], vouchers: [], transfers: [], coldExpenses: []
+  };
+  const context = {
+    state,
+    normalizeCurrency: c => c === 'USD' ? 'USD' : 'SYP',
+    historicalAmountToSyp: (amount, currency, rate) => currency === 'USD' ? (Number(rate) > 0 ? Number(amount || 0) * Number(rate) : null) : Number(amount || 0),
+    historicalConvert: (amount, fromCurrency, fromRate, toCurrency, toRate) => {
+      if ((fromCurrency || 'SYP') === (toCurrency || 'SYP')) return Number(amount || 0);
+      if (fromCurrency === 'USD' && Number(fromRate) > 0 && toCurrency !== 'USD') return Number(amount || 0) * Number(fromRate);
+      if (fromCurrency !== 'USD' && toCurrency === 'USD' && Number(toRate) > 0) return Number(amount || 0) / Number(toRate);
+      return null;
+    },
+    warnFx: () => {},
+    findAccount: id => accounts.find(account => account.id === id),
+    inPeriod: () => true,
+    analyzeBatch: () => ({ liveCost: 1000, totalCost: 1125 }),
+    findItem: () => null,
+    calcWarehouse: () => [{ openColdValue: 0, coldStockValue: 0, openValue: 0, stockValue: 0 }]
+  };
+  const report = vm.runInNewContext(reportSource + '\ncalcLedgerAndReports', context);
+  const result = report('2026-01-01', '2026-01-31');
+  assert.equal(result.cashBal, 875, 'flexible-conversion expense must reduce cash once');
+  assert.equal(result.accDebit.acc_exp_wages, 125, 'flexible-conversion expense must post to its independent expense account');
+  assert.equal(result.periodBatchRaw, 0, 'conversion expense must not be added to raw-material purchases/COGS');
+  assert.equal(result.cogs, 0, 'conversion expense must not inflate inventory COGS');
+  assert.equal(result.periodExpenses, 125, 'conversion expense must reduce net profit as an operating expense');
+  assert.equal(result.netProfit, -125, 'net profit must reflect the expense exactly once');
+}
+
+console.log('Passed warehouse costing, cooling allocation, and batch-expense regression checks.');
