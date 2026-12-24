@@ -1,7 +1,13 @@
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "build/gitlab-windows-v1"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - when: never
+
 stages:
   - build
 
-build_windows_installer:
+build-windows-installers:
   stage: build
   tags:
     - saas-windows-medium-amd64
@@ -9,11 +15,24 @@ build_windows_installer:
   script:
     - node --version
     - npm --version
+    - node scripts/validate-inline-js.cjs
+    - node scripts/test-cold-costing.cjs
+    - node scripts/test-multi-currency.cjs
+    - node scripts/test-general-reports.cjs
+    - node scripts/test-stock-usd-costing.cjs
+    - node scripts/test-local-updater.cjs
+    - node scripts/test-patch-updater.cjs
     - npm install
     - npm run dist:win
+    - |
+      $x86 = Test-Path "release/PoultryAccounting-Setup-1.0.2-ia32.exe"
+      $x64 = Test-Path "release/PoultryAccounting-Setup-1.0.2-x64.exe"
+      if (-not $x86 -or -not $x64) {
+        throw "Missing one or both Windows installers (ia32/x64)."
+      }
   artifacts:
-    name: "PoultryAccounting-Windows-Installer"
-    paths:
-      - release/*.exe
-    expire_in: 14 days
     when: on_success
+    expire_in: 14 days
+    paths:
+      - release/PoultryAccounting-Setup-1.0.2-ia32.exe
+      - release/PoultryAccounting-Setup-1.0.2-x64.exe
